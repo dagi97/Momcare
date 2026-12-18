@@ -1,0 +1,354 @@
+// MomCare mother-side domain model.
+// Mirrors the entities required by the project specification (§16).
+// Persistence is client-side for now (see store.ts); swap for API calls later.
+
+export type ID = string;
+
+export type PregnancyOutcomeType = "live_birth" | "stillbirth" | "miscarriage" | "other_loss";
+
+export type JourneySituation = "pregnant" | "delivered" | "loss";
+
+export interface User {
+  id: ID;
+  fullName: string;
+  email: string;
+  // NOTE: passwords are hashed before storage; never stored in plain text.
+  passwordHash: string;
+  createdAt: string;
+  consent: ConsentRecord[];
+  notificationPrefs: NotificationPrefs;
+  privacyPrefs: PrivacyPrefs;
+}
+
+export interface ConsentRecord {
+  id: ID;
+  userId: ID;
+  scope: "terms" | "privacy" | "health_data" | "ai_companion" | "research_optional";
+  granted: boolean;
+  grantedAt: string;
+  version: string;
+  note?: string;
+}
+
+export interface NotificationPrefs {
+  appointments: boolean;
+  wellbeingCheckIns: boolean;
+  infantReminders: boolean;
+  vaccinationReminders: boolean;
+  informational: boolean;
+}
+
+export interface PrivacyPrefs {
+  shareAnonymousUsage: boolean;
+  aiMayUseJournal: boolean; // default false — journal is never sent to AI
+}
+
+export interface Pregnancy {
+  id: ID;
+  userId: ID;
+  lmpDate?: string;          // last menstrual period
+  dueDate: string;           // estimated due date
+  startDate?: string;        // pregnancy start / confirmation date
+  babyGender?: "female" | "male" | "unknown"; // drives the dynamic theme
+  status: "active" | "ended";
+  outcomeId?: ID;
+  createdAt: string;
+  notes?: string;
+}
+
+export interface PregnancyOutcome {
+  id: ID;
+  pregnancyId: ID;
+  userId: ID;
+  type: PregnancyOutcomeType;
+  deliveryDate?: string;     // for live birth / stillbirth
+  lossDate?: string;         // for miscarriage / other loss
+  infantIds: ID[];           // populated only for live birth
+  recordedAt: string;
+  notes?: string;
+}
+
+export interface PostpartumProfile {
+  id: ID;
+  userId: ID;
+  pregnancyId: ID;
+  outcomeId: ID;
+  deliveryDate?: string;
+  pathway: "live_birth" | "stillbirth" | "loss";
+  createdAt: string;
+}
+
+export interface Infant {
+  id: ID;
+  userId: ID;
+  pregnancyId: ID;
+  outcomeId: ID;
+  name: string;
+  dateOfBirth: string;
+  gender?: string;
+  photoUrl?: string;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface Appointment {
+  id: ID;
+  userId: ID;
+  pregnancyId?: ID;
+  infantId?: ID;
+  title: string;
+  date: string;              // ISO date
+  time?: string;
+  facility?: string;
+  providerName?: string;
+  notes?: string;
+  status: "upcoming" | "completed" | "cancelled";
+  reminderMinutes?: number;
+  createdAt: string;
+}
+
+export interface SymptomLog {
+  id: ID;
+  userId: ID;
+  pregnancyId: ID;
+  date: string;
+  symptoms: string[];
+  severity?: "mild" | "moderate" | "severe";
+  notes?: string;
+  createdAt: string;
+}
+
+export interface WeightLog {
+  id: ID;
+  userId: ID;
+  pregnancyId: ID;
+  date: string;
+  weightKg: number;
+  notes?: string;
+  photoUrl?: string;
+  createdAt: string;
+}
+
+export interface WellbeingJournalEntry {
+  id: ID;
+  userId: ID;
+  date: string;
+  content: string;
+  emotionTags: string[];
+  energyLevel?: 1 | 2 | 3 | 4 | 5; // self-reported, never scored
+  sleepNotes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WellbeingCheckIn {
+  id: ID;
+  userId: ID;
+  enabled: boolean;
+  frequency: "daily" | "every_few_days" | "weekly";
+  preferredTime?: string;
+  lastCompletedAt?: string;
+  createdAt: string;
+}
+
+export interface SelfCareItem {
+  id: ID;
+  userId: ID;
+  label: string;
+  doneDates: string[];       // dates the item was marked complete
+  createdAt: string;
+}
+
+export interface FeedingLog {
+  id: ID;
+  userId: ID;
+  infantId: ID;
+  dateTime: string;
+  type: "breastfeeding" | "bottle" | "other";
+  durationMinutes?: number;
+  amountMl?: number;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface SleepLog {
+  id: ID;
+  userId: ID;
+  infantId: ID;
+  date: string;
+  startTime: string;
+  endTime?: string;          // empty = still sleeping
+  isNap: boolean;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface DiaperLog {
+  id: ID;
+  userId: ID;
+  infantId: ID;
+  dateTime: string;
+  type: "wet" | "soiled" | "mixed" | "dry";
+  notes?: string;
+  createdAt: string;
+}
+
+export interface GrowthRecord {
+  id: ID;
+  userId: ID;
+  infantId: ID;
+  date: string;
+  weightKg?: number;
+  lengthCm?: number;
+  headCircumferenceCm?: number;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface VaccinationRecord {
+  id: ID;
+  userId: ID;
+  infantId: ID;
+  vaccineName: string;
+  dateAdministered: string;
+  doseNumber?: number;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface MilestoneMedia {
+  url: string;
+  type: "image" | "video";
+}
+
+export interface MilestoneRecord {
+  id: ID;
+  userId: ID;
+  infantId: ID;
+  title: string;
+  category: "motor" | "language" | "social" | "cognitive" | "other";
+  observedDate: string;
+  notes?: string;
+  media?: MilestoneMedia[];
+  createdAt: string;
+}
+
+export interface Reminder {
+  id: ID;
+  userId: ID;
+  label: string;
+  dueAt: string;
+  kind: "appointment" | "checkin" | "vaccination" | "custom" | "informational";
+  relatedId?: ID;
+  done: boolean;
+  createdAt: string;
+}
+
+export interface AppNotification {
+  id: ID;
+  userId: ID;
+  title: string;
+  body: string;
+  kind: "appointment" | "checkin" | "vaccination" | "informational" | "system";
+  read: boolean;
+  createdAt: string;
+  relatedId?: ID;
+}
+
+export interface HealthcareFacility {
+  id: ID;
+  name: string;
+  type: "hospital" | "clinic" | "health_center";
+  address: string;
+  phone?: string;
+  description?: string;
+  lat?: number;
+  lng?: number;
+  verified: boolean;
+  sourceNote?: string;
+}
+
+export interface ServiceProvider {
+  id: ID;
+  name: string;
+  category: string;
+  description?: string;
+  phone?: string;
+  address?: string;
+  approved: boolean;
+  sourceNote?: string;
+}
+
+export interface EducationalArticle {
+  id: ID;
+  title: string;
+  description: string;
+  category: "pregnancy" | "postpartum" | "infant_care" | "nutrition" | "wellbeing" | "vaccination" | "milestones";
+  content: string;
+  sourceName: string;
+  sourceUrl?: string;
+  lastReviewed: string;
+  stages: JourneyStage[];
+}
+
+export interface KnowledgeSource {
+  id: ID;
+  title: string;
+  organization: string;
+  url?: string;
+  lastReviewed: string;
+  topics: string[];
+}
+
+export type JourneyStage = "pregnancy" | "postpartum" | "infant" | "loss_support";
+
+export interface MotherProfile {
+  userId: ID;
+  displayName: string;
+  situation: JourneySituation;
+  onboardedAt: string;
+}
+
+export interface MomCareDatabase {
+  users: User[];
+  motherProfiles: MotherProfile[];
+  pregnancies: Pregnancy[];
+  outcomes: PregnancyOutcome[];
+  postpartumProfiles: PostpartumProfile[];
+  infants: Infant[];
+  appointments: Appointment[];
+  symptomLogs: SymptomLog[];
+  weightLogs: WeightLog[];
+  journalEntries: WellbeingJournalEntry[];
+  checkIns: WellbeingCheckIn[];
+  selfCareItems: SelfCareItem[];
+  feedingLogs: FeedingLog[];
+  sleepLogs: SleepLog[];
+  diaperLogs: DiaperLog[];
+  growthRecords: GrowthRecord[];
+  vaccinationRecords: VaccinationRecord[];
+  milestoneRecords: MilestoneRecord[];
+  reminders: Reminder[];
+  notifications: AppNotification[];
+  facilities: HealthcareFacility[];
+  serviceProviders: ServiceProvider[];
+  articles: EducationalArticle[];
+  knowledgeSources: KnowledgeSource[];
+  aiConversations: AIConversation[];
+}
+
+export interface AIConversation {
+  id: ID;
+  userId: ID;
+  title: string;
+  createdAt: string;
+  messages: AIMessage[];
+}
+
+export interface AIMessage {
+  id: ID;
+  role: "user" | "assistant";
+  content: string;
+  citations?: { sourceId: ID; sourceTitle: string; sourceOrg: string }[];
+  createdAt: string;
+}
