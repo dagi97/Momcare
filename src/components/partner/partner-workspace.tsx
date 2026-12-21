@@ -68,24 +68,26 @@ function PermNotice({ view }: { view: SharedProfileView }) {
 }
 
 function OverviewPage({ view }: { view: SharedProfileView }) {
-  const p = view.pregnancy;
   const journey = view.journey;
+  const pregnancies = view.pregnancies.length > 0 ? view.pregnancies : (view.pregnancy ? [view.pregnancy] : []);
   return (
     <div className="mc-page">
       <PermNotice view={view} />
-      {p?.gestational && view.permissions.pregnancyProgress && (
-        <Panel title={`${view.motherName}'s pregnancy`}>
-          <div className="mc-stat-grid">
-            <div className="mc-stat"><span>Stage</span><b>{p.stageLabel}</b></div>
-            <div className="mc-stat"><span>Week</span><b>{p.gestational.weeks + 1}</b><small>{p.gestational.days} days</small></div>
-            <div className="mc-stat"><span>Due date</span><b>{formatDate(p.dueDate)}</b></div>
-            <div className="mc-stat"><span>Days remaining</span><b>{p.gestational.daysRemaining}</b></div>
-          </div>
-          <div className="mc-progress-bar"><div style={{ width: `${p.gestational.progressPct}%` }} /></div>
-          <p className="mc-page-intro">Trimester {p.gestational.trimester} · {p.gestational.progressPct}% of the way there.</p>
-        </Panel>
+      {pregnancies.length > 0 && view.permissions.pregnancyProgress && (
+        pregnancies.map((p) => (
+          <Panel key={p.id} title={`${view.motherName}'s pregnancy`}>
+            <div className="mc-stat-grid">
+              <div className="mc-stat"><span>Stage</span><b>{p.stageLabel}</b></div>
+              {p.gestational && <div className="mc-stat"><span>Week</span><b>{p.gestational.weeks + 1}</b><small>{p.gestational.days} days</small></div>}
+              <div className="mc-stat"><span>Due date</span><b>{formatDate(p.dueDate)}</b></div>
+              {p.gestational && <div className="mc-stat"><span>Days remaining</span><b>{p.gestational.daysRemaining}</b></div>}
+            </div>
+            {p.gestational && <div className="mc-progress-bar"><div style={{ width: `${p.gestational.progressPct}%` }} /></div>}
+            {p.gestational && <p className="mc-page-intro">Trimester {p.gestational.trimester} · {p.gestational.progressPct}% of the way there.</p>}
+          </Panel>
+        ))
       )}
-      {!p && view.permissions.pregnancyProgress && (
+      {pregnancies.length === 0 && view.permissions.pregnancyProgress && (
         <Panel title={`${view.motherName}'s journey`}>
           <p className="mc-page-intro">
             {journey.primaryStage === "postpartum" ? " postpartum recovery" : journey.primaryStage === "infant" ? " baby care" : ""} is underway.
@@ -93,7 +95,7 @@ function OverviewPage({ view }: { view: SharedProfileView }) {
           </p>
         </Panel>
       )}
-      {view.permissions.pregnancyProgress && !p && view.infants.length === 0 && (
+      {view.permissions.pregnancyProgress && pregnancies.length === 0 && view.infants.length === 0 && (
         <Panel title={`${view.motherName}'s journey`}>
           <p className="mc-page-intro">{view.motherName} is on a pregnancy-loss support pathway. MomCare shares only what they've chosen — check the Learning center for ways to support them.</p>
         </Panel>

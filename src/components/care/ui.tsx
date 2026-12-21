@@ -3,7 +3,7 @@
 // Shared UI primitives for mother-side pages.
 // Reuses the existing design tokens (forest/sage/terracotta palette).
 
-import { useState, type ReactNode, type FormEvent, type ChangeEvent } from "react";
+import { useState, useEffect, type ReactNode, type FormEvent, type ChangeEvent } from "react";
 import { createPortal } from "react-dom";
 import type { StaticImageData } from "next/image";
 import DateCalendar from "@/components/ui/date-calendar";
@@ -21,6 +21,62 @@ export function useUser() {
   const user = db.users.find((u) => u.id === userId);
   const journey = userId ? getMotherJourney(db, userId) : null;
   return { db, userId, user, journey };
+}
+
+const INFANT_KEY = "mc-selected-infant";
+
+/**
+ * Selected baby for baby-care pages. Persists per session so a mother of
+ * twins can switch between Baby A / Baby B without losing her place.
+ * Falls back to the first infant when nothing is selected.
+ */
+export function useSelectedInfant<T extends { id: string }>(infants: T[]) {
+  const [selectedId, setSelectedId] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    return sessionStorage.getItem(INFANT_KEY);
+  });
+
+  useEffect(() => {
+    if (infants.length === 0) return;
+    if (!selectedId || !infants.some((i) => i.id === selectedId)) {
+      setSelectedId(infants[0].id);
+    }
+  }, [infants, selectedId]);
+
+  function select(id: string) {
+    setSelectedId(id);
+    try { sessionStorage.setItem(INFANT_KEY, id); } catch { /* ignore */ }
+  }
+
+  const infant = infants.find((i) => i.id === selectedId) ?? infants[0];
+  // Pages guard on infants.length === 0 before use, so infant is defined there.
+  return { infant: infant as T, selectedId: infant?.id ?? null, select };
+}
+
+/** Compact baby switcher shown at the top of baby-care pages when 2+ babies exist. */
+export function BabySwitcher({ infants, selectedId, onSelect }: {
+  infants: { id: string; name: string; tempLabel?: string }[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}) {
+  if (infants.length < 2) return null;
+  return (
+    <div className="mc-baby-switcher" role="tablist" aria-label="Choose a baby">
+      {infants.map((i) => (
+        <button
+          key={i.id}
+          type="button"
+          role="tab"
+          aria-selected={selectedId === i.id}
+          className={`mc-baby-tab ${selectedId === i.id ? "is-active" : ""}`}
+          onClick={() => onSelect(i.id)}
+        >
+          {i.name}
+          {i.tempLabel && <small>{i.tempLabel}</small>}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function Panel({ title, action, children, className = "" }: { title?: string; action?: ReactNode; children: ReactNode; className?: string }) {

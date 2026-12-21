@@ -21,6 +21,7 @@ import CheckInsPage from "./checkins-page";
 import SelfCarePage from "./selfcare-page";
 import LossSupportPage from "./loss-support-page";
 import BabyDashboard from "./baby-dashboard";
+import JourneysPage from "./journeys-page";
 import InfantProfilePage from "./infant-profile-page";
 import FeedingPage from "./feeding-page";
 import SleepPage from "./sleep-page";
@@ -38,6 +39,7 @@ import SettingsPage from "./settings-page";
 import Cloudscape from "@/components/ui/cloudscape";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import MotherDashboardHero from "./mother-dashboard-hero";
+import JourneyOverviewPanel from "./journey-overview-panel";
 import MomCareGuide from "@/components/guide/MomCareGuide";
 
 type NavItem = { label: string; slug: string; icon: string };
@@ -98,6 +100,7 @@ const BABY_NAV: NavItem[] = [
 const BABY_SLUGS = new Set(BABY_NAV.map((n) => n.slug));
 
 const EXPLORE_NAV: NavItem[] = [
+  { label: "My journeys", slug: "journeys", icon: "heart" },
   { label: "AI companion", slug: "ask-nurture-ai", icon: "sparkles" },
   { label: "Find support", slug: "find-support", icon: "pin" },
   { label: "Learn & explore", slug: "library", icon: "book-open" },
@@ -155,7 +158,7 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
 
 function pageFor(stage: JourneyStage, slug: string): ReactNode {
   switch (slug) {
-    case "today": return <div className="mc-page"><MotherDashboardHero /></div>;
+    case "today": return <div className="mc-page"><JourneyOverviewPanel /><MotherDashboardHero /></div>;
     case "pregnancy": return <PregnancyTimeline />;
     case "appointments": return <AppointmentsPage />;
     case "health-logs": return <HealthLogsPage />;
@@ -171,6 +174,7 @@ function pageFor(stage: JourneyStage, slug: string): ReactNode {
     case "vaccinations": return <VaccinationPage />;
     case "milestones": return <MilestonesPage />;
     case "baby-profile": return <InfantProfilePage />;
+    case "journeys": return <JourneysPage />;
     case "ask-nurture-ai": return <AICompanionPage />;
     case "find-support": return <div className="mc-page-grid"><FacilitiesPage /><ProvidersPage /></div>;
     case "library": return <LearnPage />;

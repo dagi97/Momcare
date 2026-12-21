@@ -2,16 +2,16 @@
 
 import { useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
-import { formatDate, useUser, Panel, Field, Button, EmptyState, ConfirmButton, EditPill, useDraft, FormModal } from "./ui";
+import { formatDate, useUser, Panel, Field, Button, EmptyState, ConfirmButton, EditPill, useDraft, FormModal, useSelectedInfant, BabySwitcher } from "./ui";
 
 export default function SleepPage() {
   const { db, userId, journey } = useUser();
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const { draft, onChange, setDraft, reset } = useDraft({ date: new Date().toISOString().slice(0, 10), startTime: "", endTime: "", isNap: "false", notes: "" });
+  const { infant: baby, selectedId, select } = useSelectedInfant(journey?.infants ?? []);
 
-  if (!userId || !journey || journey.infants.length === 0) return <EmptyState title="No baby" body="Add a baby profile first." />;
-  const baby = journey.infants[0];
+  if (!userId || !journey || journey.infants.length === 0 || !baby) return <EmptyState title="No baby" body="Add a baby profile first." />;
   const logs = db.sleepLogs.filter((s) => s.userId === userId && s.infantId === baby.id).sort((a, b) => b.date.localeCompare(a.date));
 
   function saveLog(e?: React.FormEvent) {
@@ -58,6 +58,7 @@ export default function SleepPage() {
 
   return (
     <div className="mc-page">
+      <BabySwitcher infants={journey.infants} selectedId={selectedId} onSelect={select} />
       <Panel title={`Sleep — ${baby.name}`} action={<Button guide="log-sleep" onClick={() => setShowForm(true)}>Log sleep</Button>}>
         {showForm && (
           <FormModal title={editingId ? "Edit sleep" : "Log sleep"} onClose={closeForm}>

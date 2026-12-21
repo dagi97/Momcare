@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
 import type { MilestoneMedia } from "@/lib/momcare/types";
-import { formatDate, useUser, Panel, Field, Button, EmptyState, ConfirmButton, EditPill, useDraft, FormModal } from "./ui";
+import { formatDate, useUser, Panel, Field, Button, EmptyState, ConfirmButton, EditPill, useDraft, FormModal, useSelectedInfant, BabySwitcher } from "./ui";
 
 const CATEGORIES = [
   { value: "motor", label: "Motor" },
@@ -35,9 +35,9 @@ export default function MilestonesPage() {
   const [media, setMedia] = useState<MilestoneMedia[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { draft, onChange, setDraft, reset } = useDraft({ title: "", category: "motor", observedDate: new Date().toISOString().slice(0, 10), notes: "" });
+  const { infant: baby, selectedId, select } = useSelectedInfant(journey?.infants ?? []);
 
-  if (!userId || !journey || journey.infants.length === 0) return <EmptyState title="No baby" body="Add a baby profile first." />;
-  const baby = journey.infants[0];
+  if (!userId || !journey || journey.infants.length === 0 || !baby) return <EmptyState title="No baby" body="Add a baby profile first." />;
   const records = db.milestoneRecords.filter((m) => m.userId === userId && m.infantId === baby.id).sort((a, b) => b.observedDate.localeCompare(a.observedDate));
 
   function addFiles(files: FileList | null) {
@@ -107,6 +107,7 @@ export default function MilestonesPage() {
 
   return (
     <div className="mc-page">
+      <BabySwitcher infants={journey.infants} selectedId={selectedId} onSelect={select} />
       <Panel title={`Milestones — ${baby.name}`} action={<Button guide="add-milestone" onClick={() => setShowForm(true)}>Add milestone</Button>}>
         <p className="mc-page-intro">Track developmental milestones. These are observations, not assessments — children develop at different rates.</p>
 

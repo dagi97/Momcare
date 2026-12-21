@@ -6,7 +6,8 @@ import { daysBetween, todayIso } from "./dates";
 
 export interface MotherJourney {
   userId: ID;
-  activePregnancy?: Pregnancy;
+  activePregnancy?: Pregnancy;          // most recent active pregnancy (legacy primary)
+  activePregnancies: Pregnancy[];       // ALL active pregnancies — overlapping journeys supported
   activeOutcome?: PregnancyOutcome;
   infants: Infant[];
   postpartumDeliveryDate?: string; // most recent delivery (live birth or stillbirth)
@@ -16,9 +17,21 @@ export interface MotherJourney {
 }
 
 export function getActivePregnancy(db: MomCareDatabase, userId: ID): Pregnancy | undefined {
+  return getActivePregnancies(db, userId)[0];
+}
+
+/** All active pregnancies, newest first. A mother can be pregnant again while postpartum. */
+export function getActivePregnancies(db: MomCareDatabase, userId: ID): Pregnancy[] {
   return db.pregnancies
     .filter((p) => p.userId === userId && p.status === "active")
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** All pregnancies (active + ended), newest first — for "My pregnancies". */
+export function getAllPregnancies(db: MomCareDatabase, userId: ID): Pregnancy[] {
+  return db.pregnancies
+    .filter((p) => p.userId === userId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export function getOutcomeForPregnancy(db: MomCareDatabase, pregnancyId: ID): PregnancyOutcome | undefined {
@@ -44,20 +57,22 @@ export function hasLossHistory(db: MomCareDatabase, userId: ID): boolean {
 
 /**
  * Compute the mother's journey. A mother can occupy multiple stages at once
- * (e.g. postpartum + infant care). The "primary" stage drives the dashboard.
+ * (e.g. pregnant again while caring for a previous baby). The "primary"
+ * stage drives the dashboard.
  */
 export function getMotherJourney(db: MomCareDatabase, userId: ID): MotherJourney {
-  const activePregnancy = getActivePregnancy(db, userId);
+  const activePregnancies = getActivePregnancies(db, userId);
+  const activePregnancy = activePregnancies[0];
   const activeOutcome = activePregnancy ? getOutcomeForPregnancy(db, activePregnancy.id) : undefined;
   const infants = getInfantsForUser(db, userId);
   const deliveryDate = latestDeliveryDate(db, userId);
   const lossHistory = hasLossHistory(db, userId);
 
   const stages: JourneyStage[] = [];
-  if (activePregnancy && !activeOutcome) stages.push("pregnancy");
+  if (activePregnancies.length > 0) stages.push("pregnancy");
   if (deliveryDate) stages.push("postpartum");
   if (infants.length > 0) stages.push("infant");
-  if (lossHistory && !activePregnancy) stages.push("loss_support");
+  if (lossHistory && activePregnancies.length === 0) stages.push("loss_support");
   if (stages.length === 0) stages.push("pregnancy"); // pre-onboarding fallback
 
   // Primary: active pregnancy > infant care > postpartum > loss support
@@ -67,7 +82,7 @@ export function getMotherJourney(db: MomCareDatabase, userId: ID): MotherJourney
     : stages.includes("postpartum") ? "postpartum"
     : "loss_support";
 
-  return { userId, activePregnancy, activeOutcome, infants, postpartumDeliveryDate: deliveryDate, hasLossHistory: lossHistory, stages, primaryStage };
+  return { userId, activePregnancy, activePregnancies, activeOutcome, infants, postpartumDeliveryDate: deliveryDate, hasLossHistory: lossHistory, stages, primaryStage };
 }
 
 /** Whether the most recent outcome was a loss-type (stillbirth/miscarriage/other). */

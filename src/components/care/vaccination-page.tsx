@@ -3,16 +3,16 @@
 import { useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
 import { ETHIOPIAN_VACCINE_SCHEDULE } from "@/lib/momcare/seed";
-import { formatDate, useUser, Panel, Field, Button, EmptyState, ConfirmButton, EditPill, useDraft, FormModal } from "./ui";
+import { formatDate, useUser, Panel, Field, Button, EmptyState, ConfirmButton, EditPill, useDraft, FormModal, useSelectedInfant, BabySwitcher } from "./ui";
 
 export default function VaccinationPage() {
   const { db, userId, journey } = useUser();
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const { draft, onChange, setDraft, reset } = useDraft({ vaccineName: "", dateAdministered: "", doseNumber: "", notes: "" });
+  const { infant: baby, selectedId, select } = useSelectedInfant(journey?.infants ?? []);
 
-  if (!userId || !journey || journey.infants.length === 0) return <EmptyState title="No baby" body="Add a baby profile first." />;
-  const baby = journey.infants[0];
+  if (!userId || !journey || journey.infants.length === 0 || !baby) return <EmptyState title="No baby" body="Add a baby profile first." />;
   const records = db.vaccinationRecords.filter((v) => v.userId === userId && v.infantId === baby.id).sort((a, b) => b.dateAdministered.localeCompare(a.dateAdministered));
 
   function saveRecord(e?: React.FormEvent) {
@@ -55,6 +55,7 @@ export default function VaccinationPage() {
 
   return (
     <div className="mc-page">
+      <BabySwitcher infants={journey.infants} selectedId={selectedId} onSelect={select} />
       <Panel title={`Vaccinations — ${baby.name}`} action={<Button guide="add-record" onClick={() => setShowForm(true)}>Add record</Button>}>
         <p className="mc-page-intro">Ethiopian national immunization schedule (educational reference). Always follow your healthcare provider's guidance.</p>
 

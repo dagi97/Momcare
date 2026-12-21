@@ -2,15 +2,14 @@
 
 import { infantAge, formatDate } from "@/lib/momcare/dates";
 import infantFeeding from "@/assets/infant-feeding.png";
-import { Panel, Stat, EmptyState, PageHero, useUser } from "./ui";
+import { Panel, Stat, EmptyState, PageHero, useUser, useSelectedInfant, BabySwitcher } from "./ui";
 
 export default function BabyDashboard() {
   const { db, userId, journey } = useUser();
-  if (!userId || !journey || journey.infants.length === 0) {
+  const { infant: baby, selectedId, select } = useSelectedInfant(journey?.infants ?? []);
+  if (!userId || !journey || journey.infants.length === 0 || !baby) {
     return <EmptyState title="No baby profile" body="Add your baby's profile to start tracking feeding, sleep, and growth." />;
   }
-
-  const baby = journey.infants[0];
   const age = infantAge(baby.dateOfBirth);
   const feeding = db.feedingLogs.filter((f) => f.userId === userId && f.infantId === baby.id).sort((a, b) => b.dateTime.localeCompare(a.dateTime)).slice(0, 5);
   const sleep = db.sleepLogs.filter((s) => s.userId === userId && s.infantId === baby.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
@@ -21,6 +20,7 @@ export default function BabyDashboard() {
 
   return (
     <div className="mc-dashboard">
+      <BabySwitcher infants={journey.infants} selectedId={selectedId} onSelect={select} />
       <PageHero
         image={infantFeeding}
         eyebrow="Baby care"

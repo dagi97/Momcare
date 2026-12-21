@@ -10,6 +10,7 @@ import {
   resendInvitation,
   revokeInvitation,
   updateCollaboratorPermissions,
+  updateJourneyGrants,
   removeCollaborator,
   invitationsForMother,
   collaboratorsForMother,
@@ -17,7 +18,7 @@ import {
 } from "@/lib/momcare/collaboration";
 import { formatDate } from "@/lib/momcare/dates";
 import type { CollaboratorPermissions, ProfileCollaborator, ProfileInvitation } from "@/lib/momcare/types";
-import { Button, Notice, ConfirmButton, Field } from "./ui";
+import { Button, Notice, ConfirmButton, Field, useUser } from "./ui";
 
 const PERMISSION_LABELS: { key: keyof CollaboratorPermissions; label: string; hint: string }[] = [
   { key: "pregnancyProgress", label: "Pregnancy progress", hint: "Stage, week, due date and milestones" },
@@ -81,10 +82,18 @@ function InviteRow({ inv, motherId, onChanged }: { inv: ProfileInvitation; mothe
 
 function CollaboratorCard({ collab, motherId, onChanged }: { collab: ProfileCollaborator; motherId: string; onChanged: () => void }) {
   const db = useMomCareDb();
+  const { journey } = useUser();
   const partner = db.users.find((u) => u.id === collab.userId);
   const [perms, setPerms] = useState<CollaboratorPermissions>({ ...collab.permissions });
+  const [grants, setGrants] = useState<{ pregnancyIds: string[]; infantIds: string[] }>(
+    () => collab.journeyGrants ?? { pregnancyIds: [], infantIds: [] }
+  );
+  const [grantsRestricted, setGrantsRestricted] = useState(Boolean(collab.journeyGrants));
   const [dirty, setDirty] = useState(false);
   const [notice, setNotice] = useState("");
+
+  const pregnancies = journey?.activePregnancies ?? [];
+  const infants = journey?.infants ?? [];
 
   function toggle(key: keyof CollaboratorPermissions) {
     setPerms((p) => ({ ...p, [key]: !p[key] }));
@@ -96,6 +105,25 @@ function CollaboratorCard({ collab, motherId, onChanged }: { collab: ProfileColl
     if (res.ok) {
       setDirty(false);
       setNotice("Sharing preferences saved.");
+      onChanged();
+    } else {
+      setNotice(res.error ?? "Could not save.");
+    }
+  }
+
+  function toggleGrant(kind: "pregnancyIds" | "infantIds", id: string) {
+    setGrants((g) => {
+      const list = g[kind];
+      return { ...g, [kind]: list.includes(id) ? list.filter((x) => x !== id) : [...list, id] };
+    });
+    setDirty(true);
+  }
+
+  function saveGrants() {
+    const res = updateJourneyGrants(motherId, collab.id, grantsRestricted ? grants : null);
+    if (res.ok) {
+      setDirty(false);
+      setNotice("Journey access updated.");
       onChanged();
     } else {
       setNotice(res.error ?? "Could not save.");
@@ -123,8 +151,51 @@ function CollaboratorCard({ collab, motherId, onChanged }: { collab: ProfileColl
         ))}
       </div>
       <p className="mc-perm-note">{PRIVATE_NOTE}</p>
+
+      {(pregnancies.length > 0 || infants.length > 0) && (
+        <div className="mc-journey-grants">
+          <label className="mc-toggle-row">
+            <input
+              type="checkbox"
+              checked={grantsRestricted}
+              onChange={(e) => {
+                setGrantsRestricted(e.currentTarget.checked);
+                setDirty(true);
+              }}
+            />
+            <span><b>Limit which journeys they can see</b><small>Off = they see every journey allowed by the categories above</small></span>
+          </label>
+          {grantsRestricted && (
+            <div className="mc-grant-lists">
+              {pregnancies.length > 0 && (
+                <div>
+                  <p className="mc-grant-label">Pregnancies</p>
+                  {pregnancies.map((p, i) => (
+                    <label key={p.id} className="mc-toggle-row">
+                      <input type="checkbox" checked={grants.pregnancyIds.includes(p.id)} onChange={() => toggleGrant("pregnancyIds", p.id)} />
+                      <span>Pregnancy {i + 1} · due {formatDate(p.dueDate)}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+              {infants.length > 0 && (
+                <div>
+                  <p className="mc-grant-label">Babies</p>
+                  {infants.map((i) => (
+                    <label key={i.id} className="mc-toggle-row">
+                      <input type="checkbox" checked={grants.infantIds.includes(i.id)} onChange={() => toggleGrant("infantIds", i.id)} />
+                      <span>{i.name}{i.tempLabel ? ` (${i.tempLabel})` : ""}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="mc-form-actions">
-        {dirty && <Button onClick={save}>Save sharing preferences</Button>}
+        {dirty && <Button onClick={() => { save(); saveGrants(); }}>Save sharing preferences</Button>}
         <ConfirmButton label="Remove partner" confirmLabel="Remove access?" onConfirm={() => { removeCollaborator(motherId, collab.id); onChanged(); }} />
       </div>
       {notice && <Notice tone="success">{notice}</Notice>}

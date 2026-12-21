@@ -2,16 +2,16 @@
 
 import { useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
-import { formatDate, useUser, Panel, Field, Button, EmptyState, ConfirmButton, EditPill, LineChart, useDraft, FormModal } from "./ui";
+import { formatDate, useUser, Panel, Field, Button, EmptyState, ConfirmButton, EditPill, LineChart, useDraft, FormModal, useSelectedInfant, BabySwitcher } from "./ui";
 
 export default function GrowthPage() {
   const { db, userId, journey } = useUser();
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const { draft, onChange, setDraft, reset } = useDraft({ date: new Date().toISOString().slice(0, 10), weightKg: "", lengthCm: "", headCircumferenceCm: "", notes: "" });
+  const { infant: baby, selectedId, select } = useSelectedInfant(journey?.infants ?? []);
 
-  if (!userId || !journey || journey.infants.length === 0) return <EmptyState title="No baby" body="Add a baby profile first." />;
-  const baby = journey.infants[0];
+  if (!userId || !journey || journey.infants.length === 0 || !baby) return <EmptyState title="No baby" body="Add a baby profile first." />;
   const records = db.growthRecords.filter((g) => g.userId === userId && g.infantId === baby.id).sort((a, b) => a.date.localeCompare(b.date));
 
   function saveRecord(e?: React.FormEvent) {
@@ -63,6 +63,7 @@ export default function GrowthPage() {
 
   return (
     <div className="mc-page">
+      <BabySwitcher infants={journey.infants} selectedId={selectedId} onSelect={select} />
       <Panel title={`Growth — ${baby.name}`} action={<Button guide="add-measurement" onClick={() => setShowForm(true)}>Add measurement</Button>}>
         <p className="mc-page-intro">Track your baby's growth over time. These are records, not medical assessments.</p>
 

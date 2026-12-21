@@ -14,6 +14,7 @@ import {
   type CollaborationAction,
   type ID,
   type MomCareDatabase,
+  type Pregnancy,
   type ProfileCollaborator,
   type ProfileInvitation,
 } from "./types";
@@ -273,6 +274,30 @@ export function updateCollaboratorPermissions(
   return { ok: true };
 }
 
+/** Mother restricts which pregnancies/babies a collaborator can see. */
+export function updateJourneyGrants(
+  motherUserId: ID,
+  collaboratorId: ID,
+  grants: { pregnancyIds: ID[]; infantIds: ID[] } | null,
+): { ok: boolean; error?: string } {
+  const db = getDb();
+  const collab = db.profileCollaborators.find(
+    (c) => c.id === collaboratorId && c.maternalProfileUserId === motherUserId && c.status === "active",
+  );
+  if (!collab) return { ok: false, error: "Connected partner not found." };
+
+  updateDb((d) => {
+    const target = d.profileCollaborators.find((c) => c.id === collaboratorId);
+    if (target) {
+      target.journeyGrants = grants
+        ? { pregnancyIds: [...grants.pregnancyIds], infantIds: [...grants.infantIds] }
+        : undefined;
+    }
+    audit(d, motherUserId, motherUserId, "permissions_changed", `Updated journey access for ${d.users.find((u) => u.id === collab.userId)?.fullName ?? "partner"}`);
+  });
+  return { ok: true };
+}
+
 /**
  * Remove a partner: revoke access immediately, preserve both accounts,
  * notify the partner neutrally, and record the revocation.
@@ -307,6 +332,16 @@ export interface SharedProfileView {
   relationship?: string;
   permissions: CollaboratorPermissions;
   journey: ReturnType<typeof getMotherJourney>;
+  /** All shared active pregnancies (multiple simultaneous journeys supported). */
+  pregnancies: {
+    id: ID;
+    dueDate: string;
+    babyGender?: "female" | "male" | "unknown";
+    pregnancyType?: string;
+    expectedBabyCount?: number;
+    gestational?: ReturnType<typeof gestationalInfo>;
+    stageLabel: string;
+  }[];
   pregnancy?: {
     id: ID;
     dueDate: string;
@@ -314,7 +349,7 @@ export interface SharedProfileView {
     gestational?: ReturnType<typeof gestationalInfo>;
     stageLabel: string;
   };
-  infants: { id: ID; name: string; dateOfBirth: string; ageLabel: string; gender?: string }[];
+  infants: { id: ID; name: string; dateOfBirth: string; ageLabel: string; gender?: string; tempLabel?: string }[];
   appointments: { id: ID; title: string; date: string; time?: string; facility?: string; providerName?: string; status: string }[];
   reminders: { id: ID; label: string; dueAt: string; kind: string; done: boolean }[];
   vaccinations: { id: ID; infantId: ID; vaccineName: string; dateAdministered: string; doseNumber?: number }[];
@@ -355,6 +390,7 @@ export function getSharedProfile(db: MomCareDatabase, partnerUserId: ID): Shared
     relationship: collab.relationship,
     permissions: perms,
     journey,
+    pregnancies: [],
     infants: [],
     appointments: [],
     reminders: [],
@@ -364,51 +400,84 @@ export function getSharedProfile(db: MomCareDatabase, partnerUserId: ID): Shared
     articles: db.articles,
   };
 
-  // Pregnancy progress
-  if (perms.pregnancyProgress && journey.activePregnancy) {
-    const p = journey.activePregnancy;
-    const lmp = p.lmpDate ?? estimatedLmp(p.dueDate);
-    view.pregnancy = {
-      id: p.id,
-      dueDate: p.dueDate,
-      babyGender: p.babyGender,
-      gestational: gestationalInfo(lmp, p.dueDate),
-      stageLabel: journey.primaryStage === "pregnancy" ? "Pregnancy" : journey.primaryStage === "postpartum" ? "Postpartum" : journey.primaryStage === "infant" ? "Baby care" : "Support",
-    };
+  // Journey-level grants: when the mother has restricted which journeys/babies
+  // this collaborator can see, enforce it here — independent of category perms.
+  const grants = collab.journeyGrants;
+  const allowedPregnancyIds = grants ? new Set(grants.pregnancyIds) : null;
+  const allowedInfantIds = grants ? new Set(grants.infantIds) : null;
+  const pregnancyAllowed = (id?: ID) => !allowedPregnancyIds || (id ? allowedPregnancyIds.has(id) : false);
+  const infantAllowed = (id: ID) => !allowedInfantIds || allowedInfantIds.has(id);
+
+  const stageLabelFor = (p: Pregnancy) =>
+    journey.primaryStage === "pregnancy" ? "Pregnancy" : journey.primaryStage === "postpartum" ? "Postpartum" : journey.primaryStage === "infant" ? "Baby care" : "Support";
+
+  // Pregnancy progress — all granted active pregnancies
+  if (perms.pregnancyProgress) {
+    view.pregnancies = journey.activePregnancies
+      .filter((p) => pregnancyAllowed(p.id))
+      .map((p) => {
+        const lmp = p.lmpDate ?? estimatedLmp(p.dueDate);
+        return {
+          id: p.id,
+          dueDate: p.dueDate,
+          babyGender: p.babyGender,
+          pregnancyType: p.pregnancyType,
+          expectedBabyCount: p.expectedBabyCount,
+          gestational: gestationalInfo(lmp, p.dueDate),
+          stageLabel: stageLabelFor(p),
+        };
+      });
+    const first = view.pregnancies[0];
+    if (first) {
+      view.pregnancy = { id: first.id, dueDate: first.dueDate, babyGender: first.babyGender, gestational: first.gestational, stageLabel: first.stageLabel };
+    }
   }
 
   // Infants (basic identity is shared when any baby-related permission is on)
   if (perms.babyDevelopment || perms.babyCare || perms.vaccinations) {
-    view.infants = journey.infants.map((i) => ({
-      id: i.id,
-      name: i.name,
-      dateOfBirth: i.dateOfBirth,
-      ageLabel: infantAge(i.dateOfBirth).label,
-      gender: i.gender,
-    }));
+    view.infants = journey.infants
+      .filter((i) => infantAllowed(i.id))
+      .map((i) => ({
+        id: i.id,
+        name: i.name,
+        dateOfBirth: i.dateOfBirth,
+        ageLabel: infantAge(i.dateOfBirth).label,
+        gender: i.gender,
+        tempLabel: i.tempLabel,
+      }));
   }
 
   if (perms.appointments) {
     view.appointments = db.appointments
       .filter((a) => a.userId === motherId && a.status === "upcoming")
+      .filter((a) => {
+        if (a.infantId) return infantAllowed(a.infantId);
+        if (a.pregnancyId) return pregnancyAllowed(a.pregnancyId);
+        return true; // unscoped appointments (e.g. general) stay visible
+      })
       .map((a) => ({ id: a.id, title: a.title, date: a.date, time: a.time, facility: a.facility, providerName: a.providerName, status: a.status }));
   }
 
   if (perms.reminders) {
     view.reminders = db.reminders
       .filter((r) => r.userId === motherId)
+      .filter((r) => {
+        if (r.infantId) return infantAllowed(r.infantId);
+        if (r.pregnancyId) return pregnancyAllowed(r.pregnancyId);
+        return true;
+      })
       .map((r) => ({ id: r.id, label: r.label, dueAt: r.dueAt, kind: r.kind, done: r.done }));
   }
 
   if (perms.vaccinations) {
     view.vaccinations = db.vaccinationRecords
-      .filter((v) => v.userId === motherId)
+      .filter((v) => v.userId === motherId && infantAllowed(v.infantId))
       .map((v) => ({ id: v.id, infantId: v.infantId, vaccineName: v.vaccineName, dateAdministered: v.dateAdministered, doseNumber: v.doseNumber }));
   }
 
   if (perms.babyDevelopment) {
     view.milestones = db.milestoneRecords
-      .filter((m) => m.userId === motherId)
+      .filter((m) => m.userId === motherId && infantAllowed(m.infantId))
       .map((m) => ({ id: m.id, infantId: m.infantId, title: m.title, category: m.category, observedDate: m.observedDate }));
   }
 

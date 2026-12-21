@@ -2,16 +2,16 @@
 
 import { useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
-import { formatDateTime, useUser, Panel, Field, Button, EmptyState, ConfirmButton, EditPill, useDraft, FormModal } from "./ui";
+import { formatDateTime, useUser, Panel, Field, Button, EmptyState, ConfirmButton, EditPill, useDraft, FormModal, useSelectedInfant, BabySwitcher } from "./ui";
 
 export default function DiaperPage() {
   const { db, userId, journey } = useUser();
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const { draft, onChange, setDraft, reset } = useDraft({ dateTime: new Date().toISOString().slice(0, 16), type: "wet", notes: "" });
+  const { infant: baby, selectedId, select } = useSelectedInfant(journey?.infants ?? []);
 
-  if (!userId || !journey || journey.infants.length === 0) return <EmptyState title="No baby" body="Add a baby profile first." />;
-  const baby = journey.infants[0];
+  if (!userId || !journey || journey.infants.length === 0 || !baby) return <EmptyState title="No baby" body="Add a baby profile first." />;
   const logs = db.diaperLogs.filter((d) => d.userId === userId && d.infantId === baby.id).sort((a, b) => b.dateTime.localeCompare(a.dateTime));
 
   function saveLog(e?: React.FormEvent) {
@@ -55,6 +55,7 @@ export default function DiaperPage() {
 
   return (
     <div className="mc-page">
+      <BabySwitcher infants={journey.infants} selectedId={selectedId} onSelect={select} />
       <Panel title={`Diapers — ${baby.name}`} action={<Button guide="log-diaper" onClick={() => setShowForm(true)}>Log diaper</Button>}>
         {showForm && (
           <FormModal title={editingId ? "Edit diaper log" : "Log diaper"} onClose={closeForm}>

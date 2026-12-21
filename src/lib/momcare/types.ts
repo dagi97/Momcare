@@ -43,6 +43,8 @@ export interface PrivacyPrefs {
   aiMayUseJournal: boolean; // default false — journal is never sent to AI
 }
 
+export type PregnancyType = "singleton" | "twins" | "triplets" | "quadruplets" | "quintuplets" | "higher_order" | "unknown";
+
 export interface Pregnancy {
   id: ID;
   userId: ID;
@@ -50,20 +52,25 @@ export interface Pregnancy {
   dueDate: string;           // estimated due date
   startDate?: string;        // pregnancy start / confirmation date
   babyGender?: "female" | "male" | "unknown"; // drives the dynamic theme
+  pregnancyType?: PregnancyType;   // expected number of babies, if known
+  expectedBabyCount?: number;      // 1-6+, may change as info arrives
   status: "active" | "ended";
   outcomeId?: ID;
   createdAt: string;
   notes?: string;
 }
 
+export type BirthType = "singleton" | "multiple" | "premature" | "full_term";
+
 export interface PregnancyOutcome {
   id: ID;
   pregnancyId: ID;
   userId: ID;
   type: PregnancyOutcomeType;
+  birthType?: BirthType;      // for live births / stillbirths
   deliveryDate?: string;     // for live birth / stillbirth
   lossDate?: string;         // for miscarriage / other loss
-  infantIds: ID[];           // populated only for live birth
+  infantIds: ID[];           // populated only for live birth — supports multiples
   recordedAt: string;
   notes?: string;
 }
@@ -87,6 +94,12 @@ export interface Infant {
   dateOfBirth: string;
   gender?: string;
   photoUrl?: string;
+  // Multiple-birth support
+  tempLabel?: string;              // e.g. "Twin 1", "Baby A" — until named
+  birthOrder?: number;             // 1-based order within the birth
+  birthWeightKg?: number;
+  birthLengthCm?: number;
+  gestationalAgeAtBirthWeeks?: number;
   notes?: string;
   createdAt: string;
 }
@@ -240,6 +253,8 @@ export interface Reminder {
   dueAt: string;
   kind: "appointment" | "checkin" | "vaccination" | "custom" | "informational";
   relatedId?: ID;
+  infantId?: ID;           // set for baby-specific reminders
+  pregnancyId?: ID;        // set for pregnancy-specific reminders
   done: boolean;
   createdAt: string;
 }
@@ -353,6 +368,15 @@ export interface ProfileCollaborator {
   relationship?: string;
   status: CollaboratorStatus;
   permissions: CollaboratorPermissions;
+  /**
+   * Optional journey-level grants. When present, the collaborator only sees
+   * the listed pregnancies/babies — independent of the category permissions.
+   * Undefined = legacy behavior (all journeys shared per category permissions).
+   */
+  journeyGrants?: {
+    pregnancyIds: ID[];
+    infantIds: ID[];
+  };
   invitedAt: string;
   acceptedAt: string;
   revokedAt?: string;
