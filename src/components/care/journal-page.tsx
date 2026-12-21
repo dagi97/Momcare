@@ -1,4 +1,7 @@
 "use client";
+import { FormErrors } from "./ui";
+
+import { careSchemas } from "@/lib/validations/care.schema";
 
 import { useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
@@ -19,8 +22,12 @@ export default function JournalPage() {
   const { db, userId } = useUser();
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const { draft, onChange, setDraft, reset } = useDraft({ date: new Date().toISOString().slice(0, 10), content: "", emotionTags: "", energyLevel: "", sleepNotes: "" });
-  const [selectedEmotions, setSelectedEmotions] = useState<string[]>([]);
+  const { draft, onChange, setDraft, reset , submit, errors } = useDraft({ date: new Date().toISOString().slice(0, 10), content: "", emotionTags: "", energyLevel: "", sleepNotes: "" }, careSchemas.journal);
+  const selectedEmotions = draft.emotionTags ? draft.emotionTags.split(",") : [];
+  function setSelectedEmotions(next: string[] | ((previous: string[]) => string[])) {
+    const values = typeof next === "function" ? next(selectedEmotions) : next;
+    setDraft({ emotionTags: values.join(",") });
+  }
   const vn = useVoiceNotes();
 
   if (!userId) return null;
@@ -29,7 +36,6 @@ export default function JournalPage() {
 
   function saveEntry(e?: React.FormEvent) {
     e?.preventDefault();
-    if (!draft.content.trim()) return;
     const now = new Date().toISOString();
     if (editingId) {
       updateDb((d) => {
@@ -64,7 +70,8 @@ export default function JournalPage() {
 
         {showForm && (
           <FormModal title={editingId ? "Edit entry" : "New entry"} onClose={() => { setShowForm(false); setEditingId(null); reset(); setSelectedEmotions([]); vn.clear(); }}>
-          <form className="mc-form" onSubmit={saveEntry}>
+          <form className="mc-form" onSubmit={submit(saveEntry)}>
+        <FormErrors errors={errors} />
             <div className="mc-form-grid">
               <Field label="Date" name="date" type="date" value={draft.date} onChange={onChange} required />
               <Field label="Energy level" name="energyLevel" value={draft.energyLevel} onChange={onChange} options={[{ value: "", label: "Select…" }, ...ENERGY_LEVELS]} />
@@ -84,7 +91,7 @@ export default function JournalPage() {
             <TextArea label="Sleep notes (optional)" name="sleepNotes" value={draft.sleepNotes} onChange={onChange} placeholder="How did you sleep?" rows={2} onVoiceNote={vn.onVoiceNote} />
           </form>
           <div className="mc-appt-modal-actions">
-            <Button onClick={() => saveEntry()}>{editingId ? "Update entry" : "Save entry"}</Button>
+            <Button onClick={() => void submit(saveEntry)()}>{editingId ? "Update entry" : "Save entry"}</Button>
             <Button variant="ghost" onClick={() => { setShowForm(false); setEditingId(null); reset(); setSelectedEmotions([]); vn.clear(); }}>Cancel</Button>
           </div>
           </FormModal>

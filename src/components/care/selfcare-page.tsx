@@ -1,4 +1,7 @@
 "use client";
+import { FormErrors } from "./ui";
+
+import { careSchemas } from "@/lib/validations/care.schema";
 
 import { useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
@@ -10,7 +13,7 @@ export default function SelfCarePage() {
   const { db, userId } = useUser();
   const [showAdd, setShowAdd] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const { draft, onChange, setDraft, reset } = useDraft({ label: "" });
+  const { draft, onChange, setDraft, reset , submit, errors } = useDraft({ label: "" }, careSchemas.selfCare);
   const today = new Date().toISOString().slice(0, 10);
 
   if (!userId) return null;
@@ -19,7 +22,6 @@ export default function SelfCarePage() {
 
   function saveItem(e?: React.FormEvent) {
     e?.preventDefault();
-    if (!draft.label.trim()) return;
     if (editingId) {
       updateDb((d) => {
         const item = d.selfCareItems.find((s) => s.id === editingId);
@@ -75,11 +77,12 @@ export default function SelfCarePage() {
 
         {showAdd && (
           <FormModal title={editingId ? "Edit self-care item" : "Add self-care item"} onClose={closeForm}>
-          <form className="mc-form" onSubmit={saveItem}>
+          <form className="mc-form" onSubmit={submit(saveItem)}>
+        <FormErrors errors={errors} />
             <Field label="Activity" name="label" value={draft.label} onChange={onChange} placeholder="e.g. Take a relaxing bath" required />
           </form>
           <div className="mc-appt-modal-actions">
-            <Button onClick={() => saveItem()}>{editingId ? "Save changes" : "Add"}</Button>
+            <Button onClick={() => void submit(saveItem)()}>{editingId ? "Save changes" : "Add"}</Button>
             <Button variant="ghost" onClick={closeForm}>Cancel</Button>
           </div>
           </FormModal>

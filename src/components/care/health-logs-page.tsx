@@ -1,4 +1,6 @@
 "use client";
+import { careSchemas } from "@/lib/validations/care.schema";
+import { FormErrors } from "./ui";
 
 import { useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
@@ -13,11 +15,15 @@ export default function HealthLogsPage() {
   const [tab, setTab] = useState<"symptoms" | "weight">("symptoms");
   const [showSymptomForm, setShowSymptomForm] = useState(false);
   const [showWeightForm, setShowWeightForm] = useState(false);
-  const { draft: symDraft, setDraft: setSymDraft, onChange: symChange, reset: symReset } = useDraft({ date: new Date().toISOString().slice(0, 10), notes: "" });
-  const { draft: wtDraft, setDraft: setWtDraft, onChange: wtChange, reset: wtReset } = useDraft({ date: new Date().toISOString().slice(0, 10), weightKg: "", notes: "", photoUrl: "" });
+  const { draft: symDraft, setDraft: setSymDraft, onChange: symChange, reset: symReset, submit: symSubmit, errors: symErrors } = useDraft({ date: new Date().toISOString().slice(0, 10), notes: "", symptoms: "" }, careSchemas.symptoms);
+  const { draft: wtDraft, setDraft: setWtDraft, onChange: wtChange, reset: wtReset, submit: wtSubmit, errors: wtErrors } = useDraft({ date: new Date().toISOString().slice(0, 10), weightKg: "", notes: "", photoUrl: "" }, careSchemas.weight);
   const symVn = useVoiceNotes();
   const wtVn = useVoiceNotes();
-  const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
+  const selectedSymptoms = symDraft.symptoms ? symDraft.symptoms.split(",") : [];
+  function setSelectedSymptoms(next: string[] | ((previous: string[]) => string[])) {
+    const values = typeof next === "function" ? next(selectedSymptoms) : next;
+    setSymDraft({ symptoms: values.join(",") });
+  }
   const [editingSymptomId, setEditingSymptomId] = useState<string | null>(null);
   const [editingWeightId, setEditingWeightId] = useState<string | null>(null);
 
@@ -29,7 +35,6 @@ export default function HealthLogsPage() {
 
   function addSymptom(e?: React.FormEvent) {
     e?.preventDefault();
-    if (selectedSymptoms.length === 0) return;
     updateDb((d) => {
       if (editingSymptomId) {
         const l = d.symptomLogs.find((x) => x.id === editingSymptomId);
@@ -42,7 +47,7 @@ export default function HealthLogsPage() {
   }
 
   function openEditSymptom(l: (typeof symptoms)[number]) {
-    setSymDraft({ date: l.date, notes: l.notes ?? "" });
+    setSymDraft({ date: l.date, notes: l.notes ?? "", symptoms: l.symptoms.join(",") });
     setSelectedSymptoms(l.symptoms);
     symVn.set(l.voiceNotes);
     setEditingSymptomId(l.id);
@@ -52,7 +57,6 @@ export default function HealthLogsPage() {
   function addWeight(e?: React.FormEvent) {
     e?.preventDefault();
     const kg = parseFloat(wtDraft.weightKg);
-    if (!kg || kg < 30 || kg > 200) return;
     updateDb((d) => {
       if (editingWeightId) {
         const w = d.weightLogs.find((x) => x.id === editingWeightId);
@@ -86,7 +90,8 @@ export default function HealthLogsPage() {
             <div className="mb-4"><Button guide="log-symptoms" onClick={() => setShowSymptomForm(true)}>Log symptoms</Button></div>
             {showSymptomForm && (
               <FormModal title={editingSymptomId ? "Edit symptom log" : "Log symptoms"} onClose={() => { setShowSymptomForm(false); setEditingSymptomId(null); setSelectedSymptoms([]); symReset(); symVn.clear(); }}>
-              <form className="mc-form" onSubmit={addSymptom}>
+              <form className="mc-form" onSubmit={symSubmit(addSymptom)}>
+                <FormErrors errors={symErrors} />
                 <Field label="Date" name="date" type="date" value={symDraft.date} onChange={symChange} required />
                 <div className="mc-symptom-grid">
                   {SYMPTOMS.map((s) => (
@@ -99,7 +104,7 @@ export default function HealthLogsPage() {
                 <TextArea label="Notes" name="notes" value={symDraft.notes} onChange={symChange} placeholder="How are you feeling?" rows={2} onVoiceNote={symVn.onVoiceNote} />
               </form>
               <div className="mc-appt-modal-actions">
-                <Button onClick={() => addSymptom()} disabled={selectedSymptoms.length === 0}>{editingSymptomId ? "Save changes" : "Save log"}</Button>
+                <Button onClick={() => void symSubmit(addSymptom)()} disabled={selectedSymptoms.length === 0}>{editingSymptomId ? "Save changes" : "Save log"}</Button>
                 <Button variant="ghost" onClick={() => { setShowSymptomForm(false); setEditingSymptomId(null); setSelectedSymptoms([]); symReset(); symVn.clear(); }}>Cancel</Button>
               </div>
               </FormModal>
@@ -123,7 +128,8 @@ export default function HealthLogsPage() {
             <div className="mb-4"><Button guide="log-weight" onClick={() => setShowWeightForm(true)}>Log weight</Button></div>
             {showWeightForm && (
               <FormModal title={editingWeightId ? "Edit weight log" : "Log weight"} onClose={() => { setShowWeightForm(false); setEditingWeightId(null); wtReset(); wtVn.clear(); }}>
-              <form className="mc-form" onSubmit={addWeight}>
+              <form className="mc-form" onSubmit={wtSubmit(addWeight)}>
+                <FormErrors errors={wtErrors} />
                 <div className="mc-form-grid">
                   <Field label="Date" name="date" type="date" value={wtDraft.date} onChange={wtChange} required />
                   <Field label="Weight (kg)" name="weightKg" type="number" step="0.1" min="30" max="200" value={wtDraft.weightKg} onChange={wtChange} placeholder="e.g. 68.5" required />
@@ -146,7 +152,7 @@ export default function HealthLogsPage() {
                 </label>
               </form>
               <div className="mc-appt-modal-actions">
-                <Button onClick={() => addWeight()}>{editingWeightId ? "Save changes" : "Save weight"}</Button>
+                <Button onClick={() => void wtSubmit(addWeight)()}>{editingWeightId ? "Save changes" : "Save weight"}</Button>
                 <Button variant="ghost" onClick={() => { setShowWeightForm(false); setEditingWeightId(null); wtReset(); wtVn.clear(); }}>Cancel</Button>
               </div>
               </FormModal>

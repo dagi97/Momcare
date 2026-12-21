@@ -1,5 +1,7 @@
 "use client";
 
+import { careSchemas } from "@/lib/validations/care.schema";
+
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { useUser, Panel, EmptyState, Field, useDraft } from "./ui";
@@ -8,9 +10,9 @@ const FacilityMap = dynamic(() => import("./facility-map"), { ssr: false });
 
 export default function FacilitiesPage() {
   const { db } = useUser();
-  const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
-  const { draft, onChange } = useDraft({ search: "" });
+  const { draft, onChange } = useDraft({ search: "" }, careSchemas.search);
+  const search = draft.search;
 
   const facilities = db.facilities.filter((f) => f.verified);
   const filtered = facilities.filter((f) => {
@@ -27,7 +29,7 @@ export default function FacilitiesPage() {
         <p className="mc-page-intro">Search verified healthcare facilities in Addis Ababa. Information is administrator-managed.</p>
 
         <div className="mc-directory-filters">
-          <Field label="Search" name="search" value={draft.search} onChange={(e) => { onChange(e); setSearch(e.target.value); }} placeholder="Name or address" />
+          <Field label="Search" name="search" value={draft.search} onChange={onChange} placeholder="Name or address" />
           <div className="mc-filter-tabs">
             {types.map((t) => (
               <button key={t} className={typeFilter === t ? "is-active" : ""} onClick={() => setTypeFilter(t)}>

@@ -1,5 +1,9 @@
 "use client"
 
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import type { z } from "zod"
+import { composerSchema } from "@/lib/validations/composer.schema"
 import * as React from "react"
 import { gsap } from "gsap"
 
@@ -165,11 +169,17 @@ export default function PromptComposer({
   const prevHeight = React.useRef(0)
   const buildTl = React.useRef(null as gsap.core.Timeline | null)
 
-  const [prompt, setPrompt] = React.useState("")
-  const [platform, setPlatform] = React.useState(0)
-  const [model, setModel] = React.useState(0)
+  const form = useForm<z.infer<typeof composerSchema>>({
+    resolver: zodResolver(composerSchema), defaultValues: { prompt: "", platform: 0, model: 0, files: [] },
+  })
+  const { prompt, platform, model, files } = form.watch()
+  const promptField = form.register("prompt")
+  const setPrompt = (value: string) => form.setValue("prompt", value, { shouldDirty: true })
+  const setPlatform = (value: number) => form.setValue("platform", value, { shouldDirty: true })
+  const setModel = (value: number) => form.setValue("model", value, { shouldDirty: true })
+  const setFiles = (value: string[] | ((previous: string[]) => string[])) =>
+    form.setValue("files", typeof value === "function" ? value(form.getValues("files")) : value, { shouldDirty: true })
   const [menuOpen, setMenuOpen] = React.useState(false)
-  const [files, setFiles] = React.useState([] as string[])
   const [phase, setPhase] = React.useState("idle" as "idle" | "building" | "done")
   const [step, setStep] = React.useState(0)
   const [built, setBuilt] = React.useState({ name: "", platform: "", prompt: "" })
@@ -180,24 +190,23 @@ export default function PromptComposer({
   const note = (i: number) => (modelNotes && modelNotes[i]) || (i === 0 ? "Fastest drafts" : i === models.length - 1 ? "Most careful" : "Balanced")
 
   const submit = (e?: { preventDefault: () => void }) => {
-    if (e) e.preventDefault()
+    e?.preventDefault()
+    void form.handleSubmit(({ prompt, platform, model, files }) => {
     const text = prompt.trim()
-    if (!text) {
-      setNudge(true)
-      window.setTimeout(() => setNudge(false), 500)
-      inputRef.current?.focus()
-      return
-    }
     onSubmit?.({ prompt: text, platform: platforms[platform]?.label || "", model: models[model] || "", files })
     if (!simulate) {
-      setPrompt("")
-      setFiles([])
+      form.reset({ prompt: "", platform, model, files: [] })
       return
     }
     if (cardRef.current) prevHeight.current = cardRef.current.offsetHeight
     setBuilt({ name: appNameFrom(text), platform: platforms[platform]?.label || "App", prompt: text })
     setStep(0)
     setPhase("building")
+    }, () => {
+      setNudge(true)
+      window.setTimeout(() => setNudge(false), 500)
+      inputRef.current?.focus()
+    })()
   }
 
   const reset = (keep: boolean) => {
@@ -346,18 +355,20 @@ export default function PromptComposer({
                 Describe the app you want
               </label>
               <textarea
-                ref={inputRef}
+                {...promptField}
+                ref={(element) => { promptField.ref(element); inputRef.current = element }}
                 id={ids.input}
                 className="ppc-input"
                 rows={2}
                 value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
+                onChange={promptField.onChange}
                 onFocus={() => setFocused(true)}
-                onBlur={() => setFocused(false)}
+                onBlur={(event) => { void promptField.onBlur(event); setFocused(false) }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) submit(e)
                 }}
               />
+              {form.formState.errors.prompt?.message && <span role="alert">{form.formState.errors.prompt.message}</span>}
               {empty && (
                 <span className="ppc-ph" aria-hidden="true">
                   {focused ? placeholder : typed}

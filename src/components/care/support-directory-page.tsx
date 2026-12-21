@@ -1,4 +1,8 @@
 "use client";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
+import { directoryFilterSchema } from "@/lib/validations/care.schema";
 
 // Unified Find Support directory page — used for all four categories:
 // facilities, professionals, maternal services, baby services.
@@ -32,9 +36,13 @@ function facilityToListing(f: HealthcareFacility): SupportListing {
 
 export default function SupportDirectoryPage({ kind }: { kind: SupportKind }) {
   const { db } = useUser();
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("all");
-  const [area, setArea] = useState("all");
+  const filters = useForm<z.infer<typeof directoryFilterSchema>>({
+    resolver: zodResolver(directoryFilterSchema), defaultValues: { search: "", category: "all", area: "all" },
+  });
+  const { search, category, area } = filters.watch();
+  const setSearch = (value: string) => filters.setValue("search", value, { shouldDirty: true });
+  const setCategory = (value: string) => filters.setValue("category", value, { shouldDirty: true });
+  const setArea = (value: string) => filters.setValue("area", value, { shouldDirty: true });
   const [selected, setSelected] = useState<SupportListing | null>(null);
 
   const meta = KIND_PAGE[kind];

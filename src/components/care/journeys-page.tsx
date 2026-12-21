@@ -1,9 +1,15 @@
 "use client";
+import { FormErrors } from "./ui";
+
+import { careSchemas, birthSchema } from "@/lib/validations/care.schema";
 
 // MomCare — My journeys: all pregnancies and babies under one maternal profile.
 // Supports overlapping journeys, multiples (twins+), and per-baby records.
 
 import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
 import { updateDb, uid } from "@/lib/momcare/store";
 import { getAllPregnancies, getOutcomeForPregnancy } from "@/lib/momcare/stage";
 import { gestationalInfo, infantAge, formatDate, todayIso, estimatedLmp, dueDateFromLmp } from "@/lib/momcare/dates";
@@ -32,8 +38,7 @@ function babyLabel(index: number, total: number): string {
 
 function StartPregnancyForm({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const { userId } = useUser();
-  const { draft, onChange, setDraft } = useDraft({ lmpDate: "", dueDate: "", pregnancyType: "unknown", babyGender: "unknown" });
-  const [notice, setNotice] = useState("");
+  const { draft, onChange, setDraft , submit, errors } = useDraft({ lmpDate: "", dueDate: "", pregnancyType: "unknown", babyGender: "unknown" }, careSchemas.pregnancy);
 
   const type = PREGNANCY_TYPES.find((t) => t.value === draft.pregnancyType) ?? PREGNANCY_TYPES[0];
 
@@ -41,7 +46,6 @@ function StartPregnancyForm({ onClose, onDone }: { onClose: () => void; onDone: 
     e?.preventDefault();
     if (!userId) return;
     const dueDate = draft.dueDate || (draft.lmpDate ? dueDateFromLmp(draft.lmpDate) : "");
-    if (!dueDate) { setNotice("Enter a due date or last menstrual period."); return; }
     const lmp = draft.lmpDate || estimatedLmp(dueDate);
     updateDb((d) => {
       d.pregnancies.push({
@@ -61,8 +65,8 @@ function StartPregnancyForm({ onClose, onDone }: { onClose: () => void; onDone: 
 
   return (
     <FormModal title="Start a new pregnancy" onClose={onClose}>
-      <form className="mc-form" onSubmit={save}>
-        {notice && <Notice tone="warn">{notice}</Notice>}
+      <form className="mc-form" onSubmit={submit(save)}>
+        <FormErrors errors={errors} />
         <div className="mc-form-grid">
           <Field label="Last menstrual period" name="lmpDate" type="date" value={draft.lmpDate} onChange={onChange} max={todayIso()} />
           <Field label="Estimated due date" name="dueDate" type="date" value={draft.dueDate} onChange={onChange} />
@@ -93,37 +97,33 @@ function StartPregnancyForm({ onClose, onDone }: { onClose: () => void; onDone: 
 
 // ---------- Record a birth (supports multiples) ----------
 
-interface BabyDraft {
-  name: string;
-  gender: string;
-  birthWeightKg: string;
-  birthLengthCm: string;
-  gestationalAgeWeeks: string;
-}
+type BabyDraft = z.infer<typeof birthSchema>["babies"][number];
 
 function RecordBirthForm({ pregnancyId, defaultCount, onClose, onDone }: { pregnancyId: string; defaultCount: number; onClose: () => void; onDone: () => void }) {
   const { userId } = useUser();
-  const [deliveryDate, setDeliveryDate] = useState(todayIso());
-  const [birthType, setBirthType] = useState<BirthType>(defaultCount > 1 ? "multiple" : "singleton");
-  const [outcomeType, setOutcomeType] = useState<PregnancyOutcomeType>("live_birth");
-  const [count, setCount] = useState(Math.max(1, Math.min(6, defaultCount || 1)));
-  const [babies, setBabies] = useState<BabyDraft[]>(() =>
-    Array.from({ length: Math.max(1, Math.min(6, defaultCount || 1)) }, () => ({ name: "", gender: "", birthWeightKg: "", birthLengthCm: "", gestationalAgeWeeks: "" }))
-  );
-  const [notice, setNotice] = useState("");
-
+  const initialCount = Math.max(1, Math.min(6, defaultCount || 1));
+  const emptyBaby = (): BabyDraft => ({ name: "", gender: "", birthWeightKg: "", birthLengthCm: "", gestationalAgeWeeks: "" });
+  const form = useForm<z.infer<typeof birthSchema>>({
+    resolver: zodResolver(birthSchema),
+    defaultValues: {
+      deliveryDate: todayIso(), birthType: defaultCount > 1 ? "multiple" : "singleton",
+      outcomeType: "live_birth", count: initialCount, babies: Array.from({ length: initialCount }, emptyBaby),
+    },
+  });
+  const { deliveryDate, birthType, outcomeType, count, babies } = form.watch();
+  const setDeliveryDate = (value: string) => form.setValue("deliveryDate", value, { shouldDirty: true });
+  const setBirthType = (value: BirthType) => form.setValue("birthType", value, { shouldDirty: true });
+  const setOutcomeType = (value: PregnancyOutcomeType) => form.setValue("outcomeType", value, { shouldDirty: true });
   function setCountAndBabies(n: number) {
-    const c = Math.max(1, Math.min(6, n));
-    setCount(c);
-    setBabies((prev) => {
-      const next = [...prev];
-      while (next.length < c) next.push({ name: "", gender: "", birthWeightKg: "", birthLengthCm: "", gestationalAgeWeeks: "" });
-      return next.slice(0, c);
-    });
+    const nextCount = Math.max(1, Math.min(6, n));
+    const next = [...form.getValues("babies")];
+    while (next.length < nextCount) next.push(emptyBaby());
+    form.setValue("count", nextCount, { shouldDirty: true });
+    form.setValue("babies", next.slice(0, nextCount), { shouldDirty: true });
   }
-
   function updateBaby(i: number, patch: Partial<BabyDraft>) {
-    setBabies((prev) => prev.map((b, idx) => (idx === i ? { ...b, ...patch } : b)));
+    const next = form.getValues("babies").map((baby, index) => index === i ? { ...baby, ...patch } : baby);
+    form.setValue("babies", next as z.infer<typeof birthSchema>["babies"], { shouldDirty: true });
   }
 
   function save(e?: React.FormEvent) {
@@ -191,8 +191,8 @@ function RecordBirthForm({ pregnancyId, defaultCount, onClose, onDone }: { pregn
 
   return (
     <FormModal title="Record birth outcome" onClose={onClose}>
-      <form className="mc-form" onSubmit={save}>
-        {notice && <Notice tone="warn">{notice}</Notice>}
+      <form className="mc-form" onSubmit={form.handleSubmit(() => save())}>
+        {Object.keys(form.formState.errors).length > 0 && <p role="alert" className="mc-notice mc-notice-warn">Please check the outcome details and baby measurements.</p>}
         <div className="mc-form-grid">
           <Field label="Outcome" name="outcomeType" value={outcomeType} onChange={(e) => setOutcomeType(e.currentTarget.value as PregnancyOutcomeType)} options={[
             { value: "live_birth", label: "Live birth" },
@@ -219,7 +219,7 @@ function RecordBirthForm({ pregnancyId, defaultCount, onClose, onDone }: { pregn
                   <legend>{babyLabel(i, count)}</legend>
                   <div className="mc-form-grid">
                     <Field label="Name (optional)" name={`name-${i}`} value={b.name} onChange={(e) => updateBaby(i, { name: e.currentTarget.value })} placeholder={babyLabel(i, count)} />
-                    <Field label="Gender" name={`gender-${i}`} value={b.gender} onChange={(e) => updateBaby(i, { gender: e.currentTarget.value })} options={[{ value: "", label: "Prefer not to say" }, { value: "female", label: "Girl" }, { value: "male", label: "Boy" }]} />
+                    <Field label="Gender" name={`gender-${i}`} value={b.gender} onChange={(e) => updateBaby(i, { gender: e.currentTarget.value as BabyDraft["gender"] })} options={[{ value: "", label: "Prefer not to say" }, { value: "female", label: "Girl" }, { value: "male", label: "Boy" }]} />
                     <Field label="Birth weight (kg)" name={`bw-${i}`} type="number" step="0.01" min="0" value={b.birthWeightKg} onChange={(e) => updateBaby(i, { birthWeightKg: e.currentTarget.value })} />
                     <Field label="Birth length (cm)" name={`bl-${i}`} type="number" step="0.1" min="0" value={b.birthLengthCm} onChange={(e) => updateBaby(i, { birthLengthCm: e.currentTarget.value })} />
                     <Field label="Gestational age (weeks)" name={`ga-${i}`} type="number" min="20" max="45" value={b.gestationalAgeWeeks} onChange={(e) => updateBaby(i, { gestationalAgeWeeks: e.currentTarget.value })} />

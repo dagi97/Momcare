@@ -1,13 +1,15 @@
 "use client";
 
+import { careSchemas } from "@/lib/validations/care.schema";
+
 import { useState } from "react";
 import { useUser, Panel, EmptyState, Field, useDraft } from "./ui";
 
 export default function ProvidersPage() {
   const { db } = useUser();
-  const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
-  const { draft, onChange } = useDraft({ search: "" });
+  const { draft, onChange } = useDraft({ search: "" }, careSchemas.search);
+  const search = draft.search;
 
   const providers = db.serviceProviders.filter((p) => p.approved);
   const categories = ["all", ...Array.from(new Set(providers.map((p) => p.category)))];
@@ -23,7 +25,7 @@ export default function ProvidersPage() {
         <p className="mc-page-intro">Approved postpartum service providers. Contact them directly — MomCare doesn't process payments.</p>
 
         <div className="mc-directory-filters">
-          <Field label="Search" name="search" value={draft.search} onChange={(e) => { onChange(e); setSearch(e.target.value); }} placeholder="Name or service" />
+          <Field label="Search" name="search" value={draft.search} onChange={onChange} placeholder="Name or service" />
           <div className="mc-filter-tabs">
             {categories.map((c) => (
               <button key={c} className={categoryFilter === c ? "is-active" : ""} onClick={() => setCategoryFilter(c)}>

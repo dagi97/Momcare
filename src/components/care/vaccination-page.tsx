@@ -1,4 +1,7 @@
 "use client";
+import { FormErrors } from "./ui";
+
+import { careSchemas } from "@/lib/validations/care.schema";
 
 import { useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
@@ -11,7 +14,7 @@ export default function VaccinationPage() {
   const { db, userId, journey } = useUser();
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const { draft, onChange, setDraft, reset } = useDraft({ vaccineName: "", dateAdministered: "", doseNumber: "", notes: "" });
+  const { draft, onChange, setDraft, reset , submit, errors } = useDraft({ vaccineName: "", dateAdministered: "", doseNumber: "", notes: "" }, careSchemas.vaccination);
   const vn = useVoiceNotes();
   const { infant: baby, selectedId, select } = useSelectedInfant(journey?.infants ?? []);
 
@@ -20,7 +23,6 @@ export default function VaccinationPage() {
 
   function saveRecord(e?: React.FormEvent) {
     e?.preventDefault();
-    if (!draft.vaccineName || !draft.dateAdministered) return;
     const values = {
       vaccineName: draft.vaccineName,
       dateAdministered: draft.dateAdministered,
@@ -67,7 +69,8 @@ export default function VaccinationPage() {
 
         {showForm && (
           <FormModal title={editingId ? "Edit vaccination record" : "Add vaccination record"} onClose={closeForm}>
-          <form className="mc-form" onSubmit={saveRecord}>
+          <form className="mc-form" onSubmit={submit(saveRecord)}>
+        <FormErrors errors={errors} />
             <div className="mc-form-grid">
               <Field label="Vaccine" name="vaccineName" value={draft.vaccineName} onChange={onChange} placeholder="e.g. BCG" required />
               <Field label="Date administered" name="dateAdministered" type="date" value={draft.dateAdministered} onChange={onChange} required />
@@ -76,7 +79,7 @@ export default function VaccinationPage() {
             <Field label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Optional" onVoiceNote={vn.onVoiceNote} />
           </form>
           <div className="mc-appt-modal-actions">
-            <Button onClick={() => saveRecord()}>{editingId ? "Save changes" : "Save"}</Button>
+            <Button onClick={() => void submit(saveRecord)()}>{editingId ? "Save changes" : "Save"}</Button>
             <Button variant="ghost" onClick={closeForm}>Cancel</Button>
           </div>
           </FormModal>

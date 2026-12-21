@@ -4,9 +4,13 @@
 // Creates a Booking in the MomCare store; the provider sees it in their
 // dashboard and can accept, reject, or propose a new time.
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
+import { bookingSchema } from "@/lib/validations/care.schema";
 import { createPortal } from "react-dom";
-import { useUser, Field, Button, Notice } from "./ui";
+import { useUser, Field, Button, Notice, FormErrors } from "./ui";
 import VoiceInputButton from "@/components/voice/voice-input-button";
 import { useVoiceNotes } from "@/lib/use-voice-notes";
 import DateCalendar from "@/components/ui/date-calendar";
@@ -30,10 +34,15 @@ export default function BookingModal({ listing, service, onClose }: {
   const { userId, journey } = useUser();
   const db = useMomCareDb();
   const [step, setStep] = useState<"date" | "time" | "details" | "done">("date");
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("");
-  const [notes, setNotes] = useState("");
-  const [infantId, setInfantId] = useState("");
+  const form = useForm<z.infer<typeof bookingSchema>>({
+    resolver: zodResolver(bookingSchema),
+    defaultValues: { date: "", time: "", notes: "", infantId: "" },
+  });
+  const { date, time, notes, infantId } = form.watch();
+  const setDate = (value: string) => form.setValue("date", value, { shouldDirty: true });
+  const setTime = (value: string) => form.setValue("time", value, { shouldDirty: true });
+  const setNotes = (value: string) => form.setValue("notes", value, { shouldDirty: true });
+  const setInfantId = (value: string) => form.setValue("infantId", value, { shouldDirty: true });
   const vn = useVoiceNotes();
   const [error, setError] = useState("");
   const [calOpen, setCalOpen] = useState(true);
@@ -50,22 +59,21 @@ export default function BookingModal({ listing, service, onClose }: {
     );
   }, [date, listing, service.durationMinutes]);
 
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    if (!userId || !date || !time) return;
+  function submit(values: z.infer<typeof bookingSchema>) {
+    if (!userId) return;
     const result = createBooking({
       userId,
       providerId: listing.id,
       providerName: listing.name,
       providerKind: listing.kind,
       serviceName: service.name,
-      date,
-      time,
+      date: values.date,
+      time: values.time,
       durationMinutes: service.durationMinutes,
-      notes: notes.trim() || undefined,
+      notes: values.notes.trim() || undefined,
       voiceNotes: vn.get(),
       pregnancyId: journey?.activePregnancy?.id,
-      infantId: infantId || undefined,
+      infantId: values.infantId || undefined,
     });
     if (!result.ok) {
       setError(result.error);
@@ -93,7 +101,8 @@ export default function BookingModal({ listing, service, onClose }: {
             <Button onClick={onClose}>Done</Button>
           </div>
         ) : (
-          <form onSubmit={submit} className="mc-booking-form">
+          <form onSubmit={form.handleSubmit(submit)} className="mc-booking-form">
+            <FormErrors errors={form.formState.errors} />
             {step === "date" && (
               <>
                 <p className="mc-booking-step-label">Choose a date</p>
@@ -129,7 +138,7 @@ export default function BookingModal({ listing, service, onClose }: {
                 )}
                 <div className="mc-form-actions">
                   <Button type="button" variant="ghost" onClick={() => setStep("date")}>Back</Button>
-                  <Button type="button" disabled={!time} onClick={() => setStep("details")}>Continue</Button>
+                  <Button type="button" onClick={async () => { if (await form.trigger(["date", "time"])) setStep("details"); }}>Continue</Button>
                 </div>
               </>
             )}

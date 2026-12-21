@@ -1,4 +1,9 @@
 "use client";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
+import { sharedMilestoneSchema } from "@/lib/validations/care.schema";
+import { FormErrors } from "@/components/care/ui";
 
 // MomCare Together — partner dashboard.
 // Dedicated workspace for connected partners. All data comes from
@@ -149,7 +154,11 @@ function AppointmentsPage({ view }: { view: SharedProfileView }) {
 function BabyPage({ view }: { view: SharedProfileView }) {
   const [article, setArticle] = useState<SharedProfileView["articles"][number] | null>(null);
   const [milestoneOpen, setMilestoneOpen] = useState(false);
-  const [draft, setDraft] = useState({ infantId: "", title: "", category: "other", observedDate: todayIso(), notes: "" });
+  const form = useForm<z.infer<typeof sharedMilestoneSchema>>({
+    resolver: zodResolver(sharedMilestoneSchema),
+    defaultValues: { infantId: "", title: "", category: "other", observedDate: todayIso(), notes: "" },
+  });
+  const draft = form.watch();
   const [notice, setNotice] = useState("");
   const userId = useSessionUserId();
 
@@ -157,13 +166,12 @@ function BabyPage({ view }: { view: SharedProfileView }) {
     return <EmptyState title="Not shared" body={`${view.motherName} hasn't shared baby development information with you.`} />;
   }
 
-  function addMilestone(e: React.FormEvent) {
-    e.preventDefault();
+  function addMilestone() {
     if (!userId) return;
     const res = partnerAddMilestone(userId, { infantId: draft.infantId, title: draft.title, category: draft.category, observedDate: draft.observedDate, notes: draft.notes });
     if (res.ok) {
       setMilestoneOpen(false);
-      setDraft({ infantId: "", title: "", category: "other", observedDate: todayIso(), notes: "" });
+      form.reset({ infantId: "", title: "", category: "other", observedDate: todayIso(), notes: "" });
       setNotice("Milestone added — thank you for marking this moment.");
     } else {
       setNotice(res.error ?? "Could not add the milestone.");
@@ -235,12 +243,13 @@ function BabyPage({ view }: { view: SharedProfileView }) {
       )}
       {milestoneOpen && (
         <FormModal title="Add a milestone" onClose={() => setMilestoneOpen(false)}>
-          <form onSubmit={addMilestone} className="mc-form">
-            <Field label="Baby" name="infantId" value={draft.infantId} onChange={(e) => setDraft({ ...draft, infantId: e.currentTarget.value })} required options={view.infants.map((i) => ({ value: i.id, label: i.name }))} />
-            <Field label="Milestone" name="title" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.currentTarget.value })} placeholder="e.g. First smile" required />
-            <Field label="Category" name="category" value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.currentTarget.value })} options={[{ value: "motor", label: "Motor" }, { value: "language", label: "Language" }, { value: "social", label: "Social" }, { value: "cognitive", label: "Cognitive" }, { value: "other", label: "Other" }]} />
-            <Field label="Date observed" name="observedDate" type="date" value={draft.observedDate} onChange={(e) => setDraft({ ...draft, observedDate: e.currentTarget.value })} required />
-            <Field label="Notes (optional)" name="notes" value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.currentTarget.value })} />
+          <form onSubmit={form.handleSubmit(addMilestone)} className="mc-form">
+            <FormErrors errors={form.formState.errors} />
+            <Field label="Baby" name="infantId" value={draft.infantId} onChange={(e) => form.setValue("infantId", e.currentTarget.value, { shouldDirty: true })} required options={view.infants.map((i) => ({ value: i.id, label: i.name }))} />
+            <Field label="Milestone" name="title" value={draft.title} onChange={(e) => form.setValue("title", e.currentTarget.value, { shouldDirty: true })} placeholder="e.g. First smile" required />
+            <Field label="Category" name="category" value={draft.category} onChange={(e) => form.setValue("category", e.currentTarget.value as z.infer<typeof sharedMilestoneSchema>["category"], { shouldDirty: true })} options={[{ value: "motor", label: "Motor" }, { value: "language", label: "Language" }, { value: "social", label: "Social" }, { value: "cognitive", label: "Cognitive" }, { value: "other", label: "Other" }]} />
+            <Field label="Date observed" name="observedDate" type="date" value={draft.observedDate} onChange={(e) => form.setValue("observedDate", e.currentTarget.value, { shouldDirty: true })} required />
+            <Field label="Notes (optional)" name="notes" value={draft.notes} onChange={(e) => form.setValue("notes", e.currentTarget.value, { shouldDirty: true })} />
             <div className="mc-form-actions"><Button type="submit">Add milestone</Button></div>
           </form>
         </FormModal>

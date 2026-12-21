@@ -1,4 +1,8 @@
 "use client";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
+import { directoryFilterSchema } from "@/lib/validations/care.schema";
 
 // Healthcare facilities directory — map-only discovery.
 // Facilities are shown on OpenStreetMap (Leaflet); search and filters
@@ -20,8 +24,12 @@ const TYPE_LABEL: Record<string, string> = {
 
 export default function FacilitiesDirectoryPage() {
   const { db } = useUser();
-  const [search, setSearch] = useState("");
-  const [typeFilter, setTypeFilter] = useState("all");
+  const filters = useForm<z.infer<typeof directoryFilterSchema>>({
+    resolver: zodResolver(directoryFilterSchema), defaultValues: { search: "", category: "all", area: "all" },
+  });
+  const { search, category: typeFilter } = filters.watch();
+  const setTypeFilter = (value: string) => filters.setValue("category", value, { shouldDirty: true });
+  const setSearch = (value: string) => filters.setValue("search", value, { shouldDirty: true });
 
   const facilities = useMemo(() => db.facilities.filter((f) => f.verified), [db.facilities]);
 

@@ -1,4 +1,7 @@
 "use client";
+import { FormErrors } from "./ui";
+
+import { careSchemas } from "@/lib/validations/care.schema";
 
 import { useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
@@ -10,7 +13,7 @@ export default function SleepPage() {
   const { db, userId, journey } = useUser();
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const { draft, onChange, setDraft, reset } = useDraft({ date: new Date().toISOString().slice(0, 10), startTime: "", endTime: "", isNap: "false", notes: "" });
+  const { draft, onChange, setDraft, reset , submit, errors } = useDraft({ date: new Date().toISOString().slice(0, 10), startTime: "", endTime: "", isNap: "false", notes: "" }, careSchemas.sleep);
   const vn = useVoiceNotes();
   const { infant: baby, selectedId, select } = useSelectedInfant(journey?.infants ?? []);
 
@@ -19,7 +22,6 @@ export default function SleepPage() {
 
   function saveLog(e?: React.FormEvent) {
     e?.preventDefault();
-    if (!draft.startTime) return;
     if (editingId) {
       updateDb((d) => {
         const s = d.sleepLogs.find((x) => x.id === editingId);
@@ -68,7 +70,8 @@ export default function SleepPage() {
       <Panel title={`Sleep — ${baby.name}`} action={<Button guide="log-sleep" onClick={() => setShowForm(true)}>Log sleep</Button>}>
         {showForm && (
           <FormModal title={editingId ? "Edit sleep" : "Log sleep"} onClose={closeForm}>
-          <form className="mc-form" onSubmit={saveLog}>
+          <form className="mc-form" onSubmit={submit(saveLog)}>
+        <FormErrors errors={errors} />
             <div className="mc-form-grid">
               <Field label="Date" name="date" type="date" value={draft.date} onChange={onChange} required />
               <Field label="Type" name="isNap" value={draft.isNap} onChange={onChange} options={[{ value: "false", label: "Night sleep" }, { value: "true", label: "Nap" }]} />
@@ -78,7 +81,7 @@ export default function SleepPage() {
             <Field label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Optional" onVoiceNote={vn.onVoiceNote} />
           </form>
           <div className="mc-appt-modal-actions">
-            <Button onClick={() => saveLog()}>{editingId ? "Save changes" : "Save"}</Button>
+            <Button onClick={() => void submit(saveLog)()}>{editingId ? "Save changes" : "Save"}</Button>
             <Button variant="ghost" onClick={closeForm}>Cancel</Button>
           </div>
           </FormModal>

@@ -1,4 +1,7 @@
 "use client";
+import { FormErrors } from "./ui";
+
+import { careSchemas } from "@/lib/validations/care.schema";
 
 import { useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
@@ -7,7 +10,7 @@ import { useUser, Panel, Button, EmptyState, Field, useDraft, FormModal } from "
 export default function CheckInsPage() {
   const { db, userId } = useUser();
   const [showPrompt, setShowPrompt] = useState(false);
-  const { draft, onChange } = useDraft({ reflection: "" });
+  const { draft, onChange , submit, errors } = useDraft({ reflection: "" }, careSchemas.reflection);
 
   if (!userId) return null;
 
@@ -15,7 +18,7 @@ export default function CheckInsPage() {
   const recentEntries = db.journalEntries.filter((j) => j.userId === userId).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
 
   function saveCheckIn() {
-    if (!checkIn || !draft.reflection.trim()) return;
+    if (!checkIn) return;
     updateDb((d) => {
       const c = d.checkIns.find((x) => x.userId === userId);
       if (c) c.lastCompletedAt = new Date().toISOString();
@@ -67,13 +70,14 @@ export default function CheckInsPage() {
             <Button guide="start-reflection" onClick={() => setShowPrompt(true)}>Start reflection</Button>
             {showPrompt && (
               <FormModal title="Wellbeing reflection" onClose={() => setShowPrompt(false)}>
-                <div className="mc-form">
+                <form className="mc-form" onSubmit={submit(saveCheckIn)}>
                   <Field label="Your reflection" name="reflection" value={draft.reflection} onChange={onChange} placeholder="What's on your mind?" />
-                </div>
+                <FormErrors errors={errors} />
                 <div className="mc-appt-modal-actions">
-                  <Button onClick={saveCheckIn}>Save reflection</Button>
+                  <Button type="submit">Save reflection</Button>
                   <Button variant="ghost" onClick={() => setShowPrompt(false)}>Cancel</Button>
                 </div>
+                </form>
               </FormModal>
             )}
           </div>

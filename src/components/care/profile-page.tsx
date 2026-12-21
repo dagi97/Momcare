@@ -1,4 +1,7 @@
 "use client";
+import { FormErrors } from "./ui";
+
+import { careSchemas } from "@/lib/validations/care.schema";
 
 import { useState } from "react";
 import { updateDb } from "@/lib/momcare/store";
@@ -9,7 +12,7 @@ export default function ProfilePage() {
   const [editing, setEditing] = useState(false);
   const user = db.users.find((u) => u.id === userId);
   const profile = db.motherProfiles.find((p) => p.userId === userId);
-  const { draft, onChange, setDraft, reset } = useDraft({ fullName: user?.fullName ?? "", email: user?.email ?? "" });
+  const { draft, onChange, setDraft, reset , submit, errors } = useDraft({ fullName: user?.fullName ?? "", email: user?.email ?? "" }, careSchemas.profile);
 
   if (!userId || !user) return null;
 
@@ -41,12 +44,13 @@ export default function ProfilePage() {
 
       {editing && (
         <FormModal title="Edit profile" onClose={() => setEditing(false)}>
-          <form className="mc-form" onSubmit={saveProfile}>
+          <form className="mc-form" onSubmit={submit(saveProfile)}>
+        <FormErrors errors={errors} />
             <Field label="Full name" name="fullName" value={draft.fullName} onChange={onChange} required />
             <Field label="Email" name="email" type="email" value={draft.email} onChange={onChange} required />
           </form>
           <div className="mc-appt-modal-actions">
-            <Button onClick={() => saveProfile()}>Save</Button>
+            <Button onClick={() => void submit(saveProfile)()}>Save</Button>
             <Button variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
           </div>
         </FormModal>

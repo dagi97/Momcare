@@ -6,6 +6,9 @@
 import { useState, useEffect, type ReactNode, type FormEvent, type ChangeEvent } from "react";
 import { createPortal } from "react-dom";
 import type { StaticImageData } from "next/image";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import type { ZodType } from "zod";
 import DateCalendar from "@/components/ui/date-calendar";
 import TimePicker from "@/components/ui/time-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -497,18 +500,31 @@ export function useUpdateRecord(collection: keyof ReturnType<typeof useMomCareDb
   };
 }
 
-export function handleFormChange(setDraft: (fn: (d: Record<string, string>) => Record<string, string>) => void) {
-  return (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.currentTarget;
-    setDraft((d) => ({ ...d, [name]: value }));
+export function useDraft(initial: Record<string, string>, schema: ZodType<Record<string, string>, Record<string, string>>) {
+  const form = useForm<Record<string, string>>({ defaultValues: initial, resolver: zodResolver(schema), mode: "onSubmit" });
+  for (const name of Object.keys(initial)) form.register(name);
+  const draft = form.watch();
+  const setDraft = (next: Record<string, string> | ((previous: Record<string, string>) => Record<string, string>)) => {
+    const values = typeof next === "function" ? next(form.getValues()) : next;
+    for (const [name, value] of Object.entries(values)) {
+      form.setValue(name, value, { shouldDirty: true });
+    }
   };
+  const onChange = (event: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    const { name, value } = event.currentTarget;
+    form.setValue(name, value, { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
+  };
+  const submit = (save: () => void | Promise<void>) => form.handleSubmit(() => save());
+  return { draft, setDraft, onChange, reset: () => form.reset(initial), submit, errors: form.formState.errors };
 }
 
-export function useDraft(initial: Record<string, string> = {}) {
-  const [draft, setDraft] = useState<Record<string, string>>(initial);
-  const onChange = handleFormChange(setDraft);
-  const reset = () => setDraft(initial);
-  return { draft, setDraft, onChange, reset };
+export function FormErrors({ errors }: { errors: object }) {
+  const entries: [string, unknown][] = Object.entries(errors);
+  const messages = entries.flatMap(([name, error]) =>
+    error && typeof error === "object" && "message" in error && typeof error.message === "string"
+      ? [{ name, message: error.message }] : []);
+  if (!messages.length) return null;
+  return <div className="mc-notice mc-notice-warn" role="alert">{messages.map(({ name, message }) => <p key={name}>{message}</p>)}</div>;
 }
 
 export function submitForm(e: FormEvent) {

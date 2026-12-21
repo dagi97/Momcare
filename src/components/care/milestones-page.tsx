@@ -1,4 +1,7 @@
 "use client";
+import { FormErrors } from "./ui";
+
+import { careSchemas } from "@/lib/validations/care.schema";
 
 import { useRef, useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
@@ -36,7 +39,7 @@ export default function MilestonesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [media, setMedia] = useState<MilestoneMedia[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { draft, onChange, setDraft, reset } = useDraft({ title: "", category: "motor", observedDate: new Date().toISOString().slice(0, 10), notes: "" });
+  const { draft, onChange, setDraft, reset , submit, errors } = useDraft({ title: "", category: "motor", observedDate: new Date().toISOString().slice(0, 10), notes: "" }, careSchemas.milestone);
   const vn = useVoiceNotes();
   const { infant: baby, selectedId, select } = useSelectedInfant(journey?.infants ?? []);
 
@@ -67,7 +70,6 @@ export default function MilestonesPage() {
 
   function saveRecord(e?: React.FormEvent) {
     e?.preventDefault();
-    if (!draft.title) return;
     const values = {
       title: draft.title,
       category: draft.category as "motor" | "language" | "social" | "cognitive" | "other",
@@ -119,7 +121,8 @@ export default function MilestonesPage() {
 
         {showForm && (
           <FormModal title={editingId ? "Edit milestone" : "Add milestone"} onClose={closeForm}>
-          <form className="mc-form" onSubmit={saveRecord}>
+          <form className="mc-form" onSubmit={submit(saveRecord)}>
+        <FormErrors errors={errors} />
             <div className="mc-form-grid">
               <Field label="Milestone" name="title" value={draft.title} onChange={onChange} placeholder="e.g. First smile" required />
               <Field label="Category" name="category" value={draft.category} onChange={onChange} options={CATEGORIES} />
@@ -151,7 +154,7 @@ export default function MilestonesPage() {
             </div>
           </form>
           <div className="mc-appt-modal-actions">
-            <Button onClick={() => saveRecord()}>{editingId ? "Save changes" : "Save"}</Button>
+            <Button onClick={() => void submit(saveRecord)()}>{editingId ? "Save changes" : "Save"}</Button>
             <Button variant="ghost" onClick={closeForm}>Cancel</Button>
           </div>
           </FormModal>

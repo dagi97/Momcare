@@ -1,4 +1,7 @@
 "use client";
+import { FormErrors } from "./ui";
+
+import { careSchemas } from "@/lib/validations/care.schema";
 
 import { useState } from "react";
 import motherAndChildOutdoors from "@/assets/mother-and-child-outdoors.png";
@@ -9,7 +12,7 @@ export default function LossSupportPage() {
   const { db, userId, journey } = useUser();
   const [showNewPregnancy, setShowNewPregnancy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const { draft, onChange, setDraft, reset } = useDraft({ dueDate: "", lmpDate: "" });
+  const { draft, onChange, setDraft, reset , submit, errors } = useDraft({ dueDate: "", lmpDate: "" }, careSchemas.pregnancyDates);
 
   if (!userId) return null;
 
@@ -32,7 +35,6 @@ export default function LossSupportPage() {
 
   function savePregnancy(e?: React.FormEvent) {
     e?.preventDefault();
-    if (!draft.dueDate) return;
     if (editingId) {
       updateDb((d) => {
         const p = d.pregnancies.find((x) => x.id === editingId);
@@ -81,12 +83,13 @@ export default function LossSupportPage() {
           )}
           {showNewPregnancy && (
             <FormModal title={editingId ? "Edit pregnancy" : "Start a new pregnancy"} onClose={closeForm}>
-              <form className="mc-form" onSubmit={savePregnancy}>
+              <form className="mc-form" onSubmit={submit(savePregnancy)}>
+        <FormErrors errors={errors} />
                 <Field label="Due date" name="dueDate" type="date" value={draft.dueDate} onChange={onChange} required />
                 <Field label="LMP (optional)" name="lmpDate" type="date" value={draft.lmpDate} onChange={onChange} />
               </form>
               <div className="mc-appt-modal-actions">
-                <Button onClick={() => savePregnancy()}>{editingId ? "Save changes" : "Start new pregnancy"}</Button>
+                <Button onClick={() => void submit(savePregnancy)()}>{editingId ? "Save changes" : "Start new pregnancy"}</Button>
                 <Button variant="ghost" onClick={closeForm}>Cancel</Button>
               </div>
             </FormModal>

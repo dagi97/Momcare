@@ -5,7 +5,12 @@
 // mc-* components (Panel, Button, Field, FormModal, Notice, EmptyState).
 // Data is still the local preview dataset in src/lib/mocks/provider.ts.
 
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
+import { serviceSchema, providerProfileSchema, availabilitySchema, cancellationSchema, rescheduleSchema } from "@/lib/validations/care.schema";
+import { FormErrors } from "@/components/care/ui";
+import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { workspacePath, type ProviderType } from "@/lib/app-routes";
 import WorkspaceShell, { type ShellNavGroup } from "@/components/workspace-shell";
@@ -115,11 +120,20 @@ function ProviderWorkspace({
   const ownerId = business ? "nurture-home" : "dr-meron";
   const db = useMomCareDb();
   const [rescheduleFor, setRescheduleFor] = useState<string | null>(null);
-  const [propDate, setPropDate] = useState("");
+
   const [cancelBookingTarget, setCancelBookingTarget] = useState<Booking | null>(null);
-  const [cancelReason, setCancelReason] = useState("");
-  const [cancelEmergency, setCancelEmergency] = useState(false);
-  const [propTime, setPropTime] = useState("");
+  const cancellationForm = useForm<z.infer<typeof cancellationSchema>>({
+    resolver: zodResolver(cancellationSchema), defaultValues: { reason: "", emergency: false },
+  });
+  const { reason: cancelReason, emergency: cancelEmergency } = cancellationForm.watch();
+  const setCancelReason = (reason: string) => cancellationForm.setValue("reason", reason, { shouldDirty: true });
+  const setCancelEmergency = (emergency: boolean) => cancellationForm.setValue("emergency", emergency, { shouldDirty: true });
+  const proposalForm = useForm<z.infer<typeof rescheduleSchema>>({
+    resolver: zodResolver(rescheduleSchema), defaultValues: { date: "", time: "" },
+  });
+  const { date: propDate, time: propTime } = proposalForm.watch();
+  const setPropDate = (date: string) => proposalForm.setValue("date", date, { shouldDirty: true });
+  const setPropTime = (time: string) => proposalForm.setValue("time", time, { shouldDirty: true });
   const organization = business ? "Maternal & infant care business" : "Tikur Anbessa Specialized Hospital";
   const verification = business ? "Business verified" : "Professional verified";
 
@@ -127,15 +141,30 @@ function ProviderWorkspace({
   const [services, setServices] = useState<Service[]>(initialServices);
   const [filter, setFilter] = useState<"all" | AppointmentStatus>("all");
   const [apptSearch, setApptSearch] = useState("");
-  const [days, setDays] = useState<string[]>(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]);
-  const [slots, setSlots] = useState<string[]>(["09:00 AM", "10:00 AM", "11:00 AM", "02:00 PM", "03:00 PM"]);
-  const [blockedDates, setBlockedDates] = useState<string[]>([]);
+  const availabilityForm = useForm<z.infer<typeof availabilitySchema>>({
+    resolver: zodResolver(availabilitySchema),
+    defaultValues: {
+      days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+      slots: ["09:00 AM", "10:00 AM", "11:00 AM", "02:00 PM", "03:00 PM"], blockedDates: [],
+    },
+  });
+  const { days, slots, blockedDates } = availabilityForm.watch();
   const [serviceModal, setServiceModal] = useState<{ open: boolean; editing: Service | null }>({ open: false, editing: null });
   const [toast, setToast] = useState<string | null>(null);
   const [readAll, setReadAll] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
 
-  const [svcForm, setSvcForm] = useState({ name: "", category: "", price: "", description: "" });
+
+
+  const serviceForm = useForm<z.infer<typeof serviceSchema>>({
+    resolver: zodResolver(serviceSchema), defaultValues: { name: "", category: "", price: "", description: "" },
+  });
+  const svcForm = serviceForm.watch();
+  const profileForm = useForm<z.infer<typeof providerProfileSchema>>({
+    resolver: zodResolver(providerProfileSchema),
+    defaultValues: { name: person, email: "", phone: "", category: "", location: "", bio: "" },
+  });
+  const profileValues = profileForm.watch();
 
   function showToast(msg: string) {
     setToast(msg);
@@ -148,8 +177,7 @@ function ProviderWorkspace({
 
   function handleProviderCancel(b: Booking) {
     setCancelBookingTarget(b);
-    setCancelReason("");
-    setCancelEmergency(false);
+    cancellationForm.reset();
   }
 
   function confirmProviderCancel() {
@@ -191,12 +219,11 @@ function ProviderWorkspace({
   }
 
   function openServiceModal(service: Service | null) {
-    setSvcForm(service ? { name: service.name, category: service.category, price: service.price, description: "" } : { name: "", category: "", price: "", description: "" });
+    serviceForm.reset(service ? { name: service.name, category: service.category, price: service.price, description: "" } : { name: "", category: "", price: "", description: "" });
     setServiceModal({ open: true, editing: service });
   }
 
-  function saveService(event: FormEvent) {
-    event.preventDefault();
+  function saveService() {
     if (serviceModal.editing) {
       setServices((current) =>
         current.map((s) => (s.id === serviceModal.editing!.id ? { ...s, name: svcForm.name, category: svcForm.category, price: svcForm.price, description: svcForm.description } : s)),
@@ -213,15 +240,15 @@ function ProviderWorkspace({
   }
 
   function toggleDay(day: string) {
-    setDays((current) => (current.includes(day) ? current.filter((d) => d !== day) : [...current, day]));
+    availabilityForm.setValue("days", ( (current: string[]) => (current.includes(day) ? current.filter((d) => d !== day) : [...current, day]))(availabilityForm.getValues("days")), { shouldDirty: true });
   }
 
   function toggleSlot(time: string) {
-    setSlots((current) => (current.includes(time) ? current.filter((t) => t !== time) : [...current, time]));
+    availabilityForm.setValue("slots", ( (current: string[]) => (current.includes(time) ? current.filter((t) => t !== time) : [...current, time]))(availabilityForm.getValues("slots")), { shouldDirty: true });
   }
 
   function toggleBlockedDate(date: string) {
-    setBlockedDates((current) => (current.includes(date) ? current.filter((d) => d !== date) : [...current, date]));
+    availabilityForm.setValue("blockedDates", ( (current: string[]) => (current.includes(date) ? current.filter((d) => d !== date) : [...current, date]))(availabilityForm.getValues("blockedDates")), { shouldDirty: true });
   }
 
   /* ---------------- Overview ---------------- */
@@ -400,7 +427,7 @@ function ProviderWorkspace({
                     <>
                       <Button variant="secondary" onClick={() => setBookingStatus(b.id, "confirmed", ownerId)}>Accept</Button>
                       <Button variant="ghost" onClick={() => setBookingStatus(b.id, "rejected", ownerId)}>Decline</Button>
-                      <Button variant="ghost" onClick={() => { setRescheduleFor(rescheduleFor === b.id ? null : b.id); setPropDate(""); setPropTime(""); }}>Propose time</Button>
+                      <Button variant="ghost" onClick={() => { setRescheduleFor(rescheduleFor === b.id ? null : b.id); proposalForm.reset(); }}>Propose time</Button>
                     </>
                   )}
                   {b.status === "confirmed" && (
@@ -414,21 +441,16 @@ function ProviderWorkspace({
                   )}
                 </div>
                 {rescheduleFor === b.id && (
-                  <div className="mc-reschedule-row">
+                  <form className="mc-reschedule-row" onSubmit={proposalForm.handleSubmit(({ date, time }) => {
+                    setBookingStatus(b.id, "reschedule_requested", ownerId, "Provider proposed a new time", { date, time });
+                    setRescheduleFor(null);
+                    showToast("New time proposed to the mother.");
+                  })}>
                     <input type="date" className="mc-search-input" style={{ minWidth: 0, flex: "1 1 140px" }} value={propDate} onChange={(e) => setPropDate(e.target.value)} min={new Date().toISOString().slice(0, 10)} />
                     <input type="time" className="mc-search-input" style={{ minWidth: 0, flex: "0 1 110px" }} value={propTime} onChange={(e) => setPropTime(e.target.value)} />
-                    <Button
-                      variant="secondary"
-                      disabled={!propDate || !propTime}
-                      onClick={() => {
-                        setBookingStatus(b.id, "reschedule_requested", ownerId, "Provider proposed a new time", { date: propDate, time: propTime });
-                        setRescheduleFor(null);
-                        showToast("New time proposed to the mother.");
-                      }}
-                    >
-                      Send proposal
-                    </Button>
-                  </div>
+                    <Button type="submit" variant="secondary">Send proposal</Button>
+                    <FormErrors errors={proposalForm.formState.errors} />
+                  </form>
                 )}
               </li>
             ))}
@@ -447,7 +469,7 @@ function ProviderWorkspace({
               </div>
               <button type="button" className="mc-modal-close" onClick={() => setCancelBookingTarget(null)} aria-label="Close">✕</button>
             </div>
-            <div className="mc-booking-form">
+            <form className="mc-booking-form" onSubmit={cancellationForm.handleSubmit(confirmProviderCancel)}>
               <div className="mc-field">
                 <span>Reason for cancelling</span>
                 <div className="mc-blocked-list" style={{ marginTop: 0 }}>
@@ -473,9 +495,9 @@ function ProviderWorkspace({
               <Notice tone="info">Cancelling frees the slot for other families. Late and last-minute cancellations are recorded for fairness.</Notice>
               <div className="mc-form-actions">
                 <Button type="button" variant="ghost" onClick={() => setCancelBookingTarget(null)}>Keep booking</Button>
-                <Button type="button" onClick={confirmProviderCancel}>Confirm cancellation</Button>
+                <Button type="submit">Confirm cancellation</Button>
               </div>
-            </div>
+            </form>
           </div>
         </div>
       )}
@@ -523,13 +545,14 @@ function ProviderWorkspace({
 
       {serviceModal.open && (
         <FormModal onClose={() => setServiceModal({ open: false, editing: null })} title={serviceModal.editing ? "Edit service" : "Add a service"}>
-          <form className="mc-form" onSubmit={saveService}>
+          <form className="mc-form" onSubmit={serviceForm.handleSubmit(saveService)}>
+            <FormErrors errors={serviceForm.formState.errors} />
             <div className="mc-form-grid">
-              <Field label="Service name" name="name" value={svcForm.name} onChange={(e) => setSvcForm({ ...svcForm, name: e.target.value })} required placeholder="e.g. Postnatal home visit" />
-              <Field label="Category" name="category" value={svcForm.category} onChange={(e) => setSvcForm({ ...svcForm, category: e.target.value })} required placeholder="e.g. Maternal care" />
-              <Field label="Price" name="price" value={svcForm.price} onChange={(e) => setSvcForm({ ...svcForm, price: e.target.value })} required placeholder="e.g. ETB 850" />
+              <Field label="Service name" name="name" value={svcForm.name} onChange={(e) => serviceForm.setValue("name", e.target.value, { shouldDirty: true })} required placeholder="e.g. Postnatal home visit" />
+              <Field label="Category" name="category" value={svcForm.category} onChange={(e) => serviceForm.setValue("category", e.target.value, { shouldDirty: true })} required placeholder="e.g. Maternal care" />
+              <Field label="Price" name="price" value={svcForm.price} onChange={(e) => serviceForm.setValue("price", e.target.value, { shouldDirty: true })} required placeholder="e.g. ETB 850" />
             </div>
-            <TextArea label="Description" name="description" value={svcForm.description} onChange={(e) => setSvcForm({ ...svcForm, description: e.target.value })} placeholder="What does this service include? Who is it for?" rows={4} />
+            <TextArea label="Description" name="description" value={svcForm.description} onChange={(e) => serviceForm.setValue("description", e.target.value, { shouldDirty: true })} placeholder="What does this service include? Who is it for?" rows={4} />
             <div className="mc-form-actions">
               <Button type="submit">{serviceModal.editing ? "Save changes" : "Submit for review"}</Button>
               <Button variant="secondary" onClick={() => setServiceModal({ open: false, editing: null })}>Cancel</Button>
@@ -571,7 +594,7 @@ function ProviderWorkspace({
             ))}
           </div>
           <div className="mc-form-actions" style={{ marginTop: 16 }}>
-            <Button onClick={() => showToast("Availability saved.")}>Save availability</Button>
+            <Button onClick={() => void availabilityForm.handleSubmit(() => showToast("Availability saved."))()}>Save availability</Button>
           </div>
         </Panel>
       </div>
@@ -606,12 +629,12 @@ function ProviderWorkspace({
       {profileSaved && <Notice tone="success">Profile changes saved.</Notice>}
       <form
         className="mc-grid-2"
-        onSubmit={(event) => {
-          event.preventDefault();
+        onSubmit={profileForm.handleSubmit(() => {
           setProfileSaved(true);
           showToast("Profile saved.");
-        }}
+        })}
       >
+        <FormErrors errors={profileForm.formState.errors} />
         <Panel title="Photo">
           <div className="mc-profile-banner">
             <span className="mc-profile-avatar">{person.split(" ").map((p) => p[0]).join("")}</span>
@@ -632,20 +655,20 @@ function ProviderWorkspace({
         </Panel>
         <Panel title={business ? "Business information" : "Professional information"}>
           <div className="mc-form-grid">
-            <Field label={business ? "Business name" : "Full name"} name="name" value="" onChange={() => {}} required placeholder={business ? "Nurture Home Support" : "Dr. Meron Alem"} />
-            <Field label="Contact email" name="email" type="email" value="" onChange={() => {}} required placeholder="you@example.com" />
-            <Field label="Phone number" name="phone" type="tel" value="" onChange={() => {}} required placeholder="+251 911 000 000" />
-            <Field label={business ? "Business category" : "Specialization"} name="category" value="" onChange={() => {}} required placeholder={business ? "Maternal & infant care" : "Maternal health"} />
+            <Field label={business ? "Business name" : "Full name"} name="name" value={profileValues.name} onChange={(e) => profileForm.setValue("name", e.currentTarget.value, { shouldDirty: true })} required placeholder={business ? "Nurture Home Support" : "Dr. Meron Alem"} />
+            <Field label="Contact email" name="email" type="email" value={profileValues.email} onChange={(e) => profileForm.setValue("email", e.currentTarget.value, { shouldDirty: true })} required placeholder="you@example.com" />
+            <Field label="Phone number" name="phone" type="tel" value={profileValues.phone} onChange={(e) => profileForm.setValue("phone", e.currentTarget.value, { shouldDirty: true })} required placeholder="+251 911 000 000" />
+            <Field label={business ? "Business category" : "Specialization"} name="category" value={profileValues.category} onChange={(e) => profileForm.setValue("category", e.currentTarget.value, { shouldDirty: true })} required placeholder={business ? "Maternal & infant care" : "Maternal health"} />
           </div>
           <div style={{ marginTop: 14 }}>
-            <Field label={business ? "Business location" : "Workplace / facility"} name="location" value="" onChange={() => {}} required placeholder="Addis Ababa, Ethiopia" />
+            <Field label={business ? "Business location" : "Workplace / facility"} name="location" value={profileValues.location} onChange={(e) => profileForm.setValue("location", e.currentTarget.value, { shouldDirty: true })} required placeholder="Addis Ababa, Ethiopia" />
           </div>
           <div style={{ marginTop: 14 }}>
             <TextArea
               label={business ? "About the business" : "Professional biography"}
               name="bio"
-              value=""
-              onChange={() => {}}
+              value={profileValues.bio}
+              onChange={(e) => profileForm.setValue("bio", e.currentTarget.value, { shouldDirty: true })}
               placeholder={business ? "Tell families what makes your business special…" : "Tell families about your experience and approach…"}
               rows={4}
             />

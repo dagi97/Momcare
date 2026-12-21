@@ -1,4 +1,7 @@
 "use client";
+import { FormErrors } from "./ui";
+
+import { careSchemas } from "@/lib/validations/care.schema";
 
 import { useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
@@ -10,7 +13,7 @@ export default function DiaperPage() {
   const { db, userId, journey } = useUser();
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const { draft, onChange, setDraft, reset } = useDraft({ dateTime: new Date().toISOString().slice(0, 16), type: "wet", notes: "" });
+  const { draft, onChange, setDraft, reset , submit, errors } = useDraft({ dateTime: new Date().toISOString().slice(0, 16), type: "wet", notes: "" }, careSchemas.diaper);
   const vn = useVoiceNotes();
   const { infant: baby, selectedId, select } = useSelectedInfant(journey?.infants ?? []);
 
@@ -65,7 +68,8 @@ export default function DiaperPage() {
       <Panel title={`Diapers — ${baby.name}`} action={<Button guide="log-diaper" onClick={() => setShowForm(true)}>Log diaper</Button>}>
         {showForm && (
           <FormModal title={editingId ? "Edit diaper log" : "Log diaper"} onClose={closeForm}>
-          <form className="mc-form" onSubmit={saveLog}>
+          <form className="mc-form" onSubmit={submit(saveLog)}>
+        <FormErrors errors={errors} />
             <div className="mc-form-grid">
               <Field label="Date & time" name="dateTime" type="datetime-local" value={draft.dateTime} onChange={onChange} required />
               <Field label="Type" name="type" value={draft.type} onChange={onChange} options={[{ value: "wet", label: "Wet" }, { value: "soiled", label: "Soiled" }, { value: "mixed", label: "Mixed" }, { value: "dry", label: "Dry" }]} />
@@ -73,7 +77,7 @@ export default function DiaperPage() {
             <Field label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Optional" onVoiceNote={vn.onVoiceNote} />
           </form>
           <div className="mc-appt-modal-actions">
-            <Button onClick={() => saveLog()}>{editingId ? "Save changes" : "Save"}</Button>
+            <Button onClick={() => void submit(saveLog)()}>{editingId ? "Save changes" : "Save"}</Button>
             <Button variant="ghost" onClick={closeForm}>Cancel</Button>
           </div>
           </FormModal>

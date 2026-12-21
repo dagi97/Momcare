@@ -1,4 +1,7 @@
 "use client";
+import { FormErrors } from "./ui";
+
+import { careSchemas } from "@/lib/validations/care.schema";
 
 import { useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
@@ -9,14 +12,13 @@ export default function InfantProfilePage() {
   const { db, userId, journey } = useUser();
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const { draft, onChange, setDraft, reset } = useDraft({ name: "", dateOfBirth: "", gender: "", notes: "" });
+  const { draft, onChange, setDraft, reset , submit, errors } = useDraft({ name: "", dateOfBirth: "", gender: "", notes: "" }, careSchemas.infant);
 
   if (!userId) return null;
   const infants = journey?.infants ?? [];
 
   function saveInfant(e?: React.FormEvent) {
     e?.preventDefault();
-    if (!draft.name || !draft.dateOfBirth) return;
     if (editingId) {
       updateDb((d) => {
         const i = d.infants.find((x) => x.id === editingId);
@@ -57,7 +59,8 @@ export default function InfantProfilePage() {
       <Panel title="Baby profiles" action={<Button onClick={() => { setEditingId(null); reset(); setShowForm(true); }}>Add baby</Button>}>
         {showForm && (
           <FormModal title={editingId ? "Edit baby" : "Add baby"} onClose={() => { setShowForm(false); setEditingId(null); reset(); }}>
-          <form className="mc-form" onSubmit={saveInfant}>
+          <form className="mc-form" onSubmit={submit(saveInfant)}>
+        <FormErrors errors={errors} />
             <div className="mc-form-grid">
               <Field label="Name" name="name" value={draft.name} onChange={onChange} placeholder="Baby's name" required />
               <Field label="Date of birth" name="dateOfBirth" type="date" value={draft.dateOfBirth} onChange={onChange} required />
@@ -66,7 +69,7 @@ export default function InfantProfilePage() {
             <Field label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Anything to remember" />
           </form>
           <div className="mc-appt-modal-actions">
-            <Button onClick={() => saveInfant()}>{editingId ? "Update" : "Add baby"}</Button>
+            <Button onClick={() => void submit(saveInfant)()}>{editingId ? "Update" : "Add baby"}</Button>
             <Button variant="ghost" onClick={() => { setShowForm(false); setEditingId(null); reset(); }}>Cancel</Button>
           </div>
           </FormModal>

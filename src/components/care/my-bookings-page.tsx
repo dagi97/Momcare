@@ -1,4 +1,8 @@
 "use client";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
+import { cancellationSchema } from "@/lib/validations/care.schema";
 
 // My Bookings — mother-side booking management.
 // Tabs: Upcoming / Pending / Completed / Cancelled.
@@ -65,8 +69,12 @@ export default function MyBookingsPage() {
   const [tab, setTab] = useState<Tab>("upcoming");
   const [toast, setToast] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
-  const [cancelReason, setCancelReason] = useState("");
-  const [cancelEmergency, setCancelEmergency] = useState(false);
+  const cancellationForm = useForm<z.infer<typeof cancellationSchema>>({
+    resolver: zodResolver(cancellationSchema), defaultValues: { reason: "", emergency: false },
+  });
+  const { reason: cancelReason, emergency: cancelEmergency } = cancellationForm.watch();
+  const setCancelReason = (reason: string) => cancellationForm.setValue("reason", reason, { shouldDirty: true });
+  const setCancelEmergency = (emergency: boolean) => cancellationForm.setValue("emergency", emergency, { shouldDirty: true });
 
   const today = todayIso();
 
@@ -90,8 +98,7 @@ export default function MyBookingsPage() {
 
   function handleCancel(b: Booking) {
     setCancelTarget(b);
-    setCancelReason("");
-    setCancelEmergency(false);
+    cancellationForm.reset();
   }
 
   function confirmCancel() {
@@ -195,7 +202,7 @@ export default function MyBookingsPage() {
               </div>
               <button type="button" className="mc-modal-close" onClick={() => setCancelTarget(null)} aria-label="Close">✕</button>
             </div>
-            <div className="mc-booking-form">
+            <form className="mc-booking-form" onSubmit={cancellationForm.handleSubmit(confirmCancel)}>
               <div className="mc-field">
                 <span>Reason for cancelling</span>
                 <div className="mc-blocked-list" style={{ marginTop: 0 }}>
@@ -221,9 +228,9 @@ export default function MyBookingsPage() {
               <Notice tone="info">Cancelling frees the slot for other families. Late and last-minute cancellations are recorded for fairness — they are not treated as misconduct.</Notice>
               <div className="mc-form-actions">
                 <Button type="button" variant="ghost" onClick={() => setCancelTarget(null)}>Keep booking</Button>
-                <Button type="button" onClick={confirmCancel}>Confirm cancellation</Button>
+                <Button type="submit">Confirm cancellation</Button>
               </div>
-            </div>
+            </form>
           </div>
         </div>
       )}

@@ -1,11 +1,65 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
+import { babyThemeSchema, notificationPreferenceSchema } from "@/lib/validations/care.schema";
 import { updateDb, resetDb, setSessionUserId } from "@/lib/momcare/store";
 import { useUser, Panel, Button, Notice, ConfirmButton } from "./ui";
 import PartnerFamilyPanel from "./partner-family-panel";
 import { resolveMotherTheme } from "@/lib/momcare/theme";
 import { useRouter } from "next/navigation";
+
+type BabyGender = z.infer<typeof babyThemeSchema>["gender"];
+
+function BabyThemeSelect({ value, label, ariaLabel, pregnancy = false, onSave }: {
+  value: BabyGender; label: string; ariaLabel: string; pregnancy?: boolean; onSave: (value: BabyGender) => void;
+}) {
+  const form = useForm<z.infer<typeof babyThemeSchema>>({
+    resolver: zodResolver(babyThemeSchema), defaultValues: { gender: value },
+  });
+  const { reset } = form;
+  useEffect(() => { reset({ gender: value }); }, [reset, value]);
+  return (
+    <label className="mc-toggle-row">
+      <span>{label}</span>
+      <select
+        className="mc-theme-select" aria-label={ariaLabel} value={form.watch("gender")}
+        onChange={(event) => {
+          form.setValue("gender", event.target.value as BabyGender, { shouldDirty: true, shouldTouch: true });
+          void form.handleSubmit(({ gender }) => { onSave(gender); form.reset({ gender }); })();
+        }}
+      >
+        <option value={pregnancy ? "unknown" : ""}>{pregnancy ? "Not sure yet" : "Prefer not to say"}</option>
+        <option value="female">Girl</option>
+        <option value="male">Boy</option>
+      </select>
+    </label>
+  );
+}
+
+function NotificationToggle({ enabled, label, onSave }: {
+  enabled: boolean; label: string; onSave: (enabled: boolean) => void;
+}) {
+  const form = useForm<z.infer<typeof notificationPreferenceSchema>>({
+    resolver: zodResolver(notificationPreferenceSchema), defaultValues: { enabled },
+  });
+  const { reset } = form;
+  useEffect(() => { reset({ enabled }); }, [reset, enabled]);
+  return (
+    <label className="mc-toggle-row">
+      <input
+        type="checkbox" checked={form.watch("enabled")}
+        onChange={(event) => {
+          form.setValue("enabled", event.target.checked, { shouldDirty: true, shouldTouch: true });
+          void form.handleSubmit((values) => { onSave(values.enabled); form.reset(values); })();
+        }}
+      />
+      <span>{label}</span>
+    </label>
+  );
+}
 
 export default function SettingsPage() {
   const { db, userId, user, journey } = useUser();
@@ -38,10 +92,10 @@ export default function SettingsPage() {
     setNotice("Baby gender updated — your theme changed instantly.");
   }
 
-  function toggleNotif(key: keyof typeof prefs) {
+  function setNotif(key: keyof typeof prefs, enabled: boolean) {
     updateDb((d) => {
       const u = d.users.find((x) => x.id === userId);
-      if (u) u.notificationPrefs[key] = !u.notificationPrefs[key];
+      if (u) u.notificationPrefs[key] = enabled;
     });
   }
 
@@ -103,34 +157,19 @@ export default function SettingsPage() {
             MomCare colors your space to match your baby — currently <b>{themeLabel}</b>. Update the details below and the whole app updates instantly.
           </p>
           {activePregnancy && (
-            <label className="mc-toggle-row">
-              <span>Baby’s gender (pregnancy)</span>
-              <select
-                className="mc-theme-select"
-                value={activePregnancy.babyGender ?? "unknown"}
-                onChange={(e) => setPregnancyGender(e.target.value)}
-                aria-label="Baby gender during pregnancy"
-              >
-                <option value="unknown">Not sure yet</option>
-                <option value="female">Girl</option>
-                <option value="male">Boy</option>
-              </select>
-            </label>
+            <BabyThemeSelect
+              value={activePregnancy.babyGender ?? "unknown"}
+              label="Baby’s gender (pregnancy)" ariaLabel="Baby gender during pregnancy"
+              pregnancy onSave={setPregnancyGender}
+            />
           )}
-          {infants.map((i) => (
-            <label className="mc-toggle-row" key={i.id}>
-              <span>{i.name}’s gender</span>
-              <select
-                className="mc-theme-select"
-                value={i.gender === "female" ? "female" : i.gender === "male" ? "male" : ""}
-                onChange={(e) => setInfantGender(i.id, e.target.value)}
-                aria-label={`${i.name}'s gender`}
-              >
-                <option value="">Prefer not to say</option>
-                <option value="female">Girl</option>
-                <option value="male">Boy</option>
-              </select>
-            </label>
+          {infants.map((infant) => (
+            <BabyThemeSelect
+              key={infant.id}
+              value={infant.gender === "female" ? "female" : infant.gender === "male" ? "male" : ""}
+              label={infant.name + "’s gender"} ariaLabel={infant.name + "'s gender"}
+              onSave={(value) => setInfantGender(infant.id, value)}
+            />
           ))}
           {!activePregnancy && infants.length === 0 && (
             <p className="mc-page-intro">No baby records yet — your theme uses the combined pink + blue palette.</p>
@@ -147,10 +186,7 @@ export default function SettingsPage() {
             ["vaccinationReminders", "Vaccination reminders"],
             ["informational", "Educational updates"],
           ] as const).map(([key, label]) => (
-            <label key={key} className="mc-toggle-row">
-              <input type="checkbox" checked={prefs[key]} onChange={() => toggleNotif(key)} />
-              <span>{label}</span>
-            </label>
+            <NotificationToggle key={key} label={label} enabled={prefs[key]} onSave={(enabled) => setNotif(key, enabled)} />
           ))}
         </div>
 

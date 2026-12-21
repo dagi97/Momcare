@@ -1,4 +1,11 @@
 "use client";
+import { FormErrors } from "./ui";
+
+import { careSchemas } from "@/lib/validations/care.schema";
+import { appointmentFilterSchema } from "@/lib/validations/care.schema";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
@@ -47,9 +54,12 @@ export default function AppointmentsPage() {
   const [dayView, setDayView] = useState<string | null>(null);
   const [calVisible, setCalVisible] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"upcoming" | "past" | "all">("upcoming");
-  const [query, setQuery] = useState("");
-  const { draft, setDraft, onChange, reset } = useDraft({ title: "", date: "", time: "", facility: "", providerName: "", notes: "" });
+  const filters = useForm<z.infer<typeof appointmentFilterSchema>>({
+    resolver: zodResolver(appointmentFilterSchema), defaultValues: { filter: "upcoming", query: "" },
+  });
+  const { filter, query } = filters.watch();
+  const setFilter = (value: typeof filter) => filters.setValue("filter", value, { shouldDirty: true });
+  const { draft, setDraft, onChange, reset , submit, errors } = useDraft({ title: "", date: "", time: "", facility: "", providerName: "", notes: "" }, careSchemas.appointment);
   const vn = useVoiceNotes();
 
   const today = todayIso();
@@ -127,7 +137,7 @@ export default function AppointmentsPage() {
 
   function saveAppointment(e?: FormEvent) {
     e?.preventDefault();
-    if (!userId || !draft.title || !draft.date) return;
+    if (!userId) return;
     const now = new Date().toISOString();
     updateDb((d) => {
       if (editingId) {
@@ -193,7 +203,7 @@ export default function AppointmentsPage() {
         <div className="mc-appt-toolbar">
           <label className="mc-search">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search appointments…" aria-label="Search appointments" data-guide="search" />
+            <input {...filters.register("query")} placeholder="Search appointments…" aria-label="Search appointments" data-guide="search" />
           </label>
           <div className="mc-filter-tabs">
             {(["upcoming", "past", "all"] as const).map((f) => (
@@ -254,7 +264,8 @@ export default function AppointmentsPage() {
 
       {formOpen && (
         <FormModal title={editingId ? "Edit appointment" : "New appointment"} onClose={closeForm}>
-            <form className="mc-form" onSubmit={saveAppointment}>
+            <form className="mc-form" onSubmit={submit(saveAppointment)}>
+        <FormErrors errors={errors} />
               <Field label="Title" name="title" value={draft.title} onChange={onChange} placeholder="e.g. Antenatal check-up" required />
               <div className="mc-field">
                 <span>Time</span>
@@ -302,7 +313,7 @@ export default function AppointmentsPage() {
               <TextArea label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Anything to remember" rows={3} onVoiceNote={vn.onVoiceNote} />
             </form>
             <div className="mc-appt-modal-actions">
-              <Button onClick={() => saveAppointment()}>{editingId ? "Save changes" : "Save appointment"}</Button>
+              <Button onClick={() => void submit(saveAppointment)()}>{editingId ? "Save changes" : "Save appointment"}</Button>
               <Button variant="ghost" onClick={closeForm}>Cancel</Button>
             </div>
         </FormModal>

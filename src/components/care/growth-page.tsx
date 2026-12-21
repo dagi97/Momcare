@@ -1,4 +1,7 @@
 "use client";
+import { FormErrors } from "./ui";
+
+import { careSchemas } from "@/lib/validations/care.schema";
 
 import { useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
@@ -10,7 +13,7 @@ export default function GrowthPage() {
   const { db, userId, journey } = useUser();
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const { draft, onChange, setDraft, reset } = useDraft({ date: new Date().toISOString().slice(0, 10), weightKg: "", lengthCm: "", headCircumferenceCm: "", notes: "" });
+  const { draft, onChange, setDraft, reset , submit, errors } = useDraft({ date: new Date().toISOString().slice(0, 10), weightKg: "", lengthCm: "", headCircumferenceCm: "", notes: "" }, careSchemas.growth);
   const vn = useVoiceNotes();
   const { infant: baby, selectedId, select } = useSelectedInfant(journey?.infants ?? []);
 
@@ -75,7 +78,8 @@ export default function GrowthPage() {
 
         {showForm && (
           <FormModal title={editingId ? "Edit measurement" : "Add growth measurement"} onClose={closeForm}>
-          <form className="mc-form" onSubmit={saveRecord}>
+          <form className="mc-form" onSubmit={submit(saveRecord)}>
+        <FormErrors errors={errors} />
             <div className="mc-form-grid">
               <Field label="Date" name="date" type="date" value={draft.date} onChange={onChange} required />
               <Field label="Weight (kg)" name="weightKg" type="number" step="0.01" min="0" value={draft.weightKg} onChange={onChange} placeholder="e.g. 4.2" />
@@ -85,7 +89,7 @@ export default function GrowthPage() {
             <Field label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Optional" onVoiceNote={vn.onVoiceNote} />
           </form>
           <div className="mc-appt-modal-actions">
-            <Button onClick={() => saveRecord()}>{editingId ? "Save changes" : "Save"}</Button>
+            <Button onClick={() => void submit(saveRecord)()}>{editingId ? "Save changes" : "Save"}</Button>
             <Button variant="ghost" onClick={closeForm}>Cancel</Button>
           </div>
           </FormModal>
