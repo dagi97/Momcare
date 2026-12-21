@@ -1,6 +1,6 @@
 export type AppointmentStatus = "Requested" | "Confirmed" | "Completed" | "Declined";
 export type Appointment = { id: number; name: string; service: string; date: string; time: string; kind: string; status: AppointmentStatus };
-export type Service = { id: number; name: string; category: string; price: string; status: "Active" | "Paused" };
+export type Service = { id: number; name: string; category: string; price: string; status: "Active" | "Paused"; description?: string };
 
 export const initialAppointments: Appointment[] = [
   { id: 1, name: "Hana T.", service: "Postnatal check-in", date: "Today · 11 Jun", time: "10:30 AM", kind: "In person", status: "Requested" },
