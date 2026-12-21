@@ -3,12 +3,15 @@
 import { useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
 import { formatDateTime, useUser, Panel, Field, Button, EmptyState, ConfirmButton, EditPill, useDraft, FormModal, useSelectedInfant, BabySwitcher } from "./ui";
+import { useVoiceNotes } from "@/lib/use-voice-notes";
+import { VoiceNoteList } from "@/components/voice/voice-note-player";
 
 export default function DiaperPage() {
   const { db, userId, journey } = useUser();
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const { draft, onChange, setDraft, reset } = useDraft({ dateTime: new Date().toISOString().slice(0, 16), type: "wet", notes: "" });
+  const vn = useVoiceNotes();
   const { infant: baby, selectedId, select } = useSelectedInfant(journey?.infants ?? []);
 
   if (!userId || !journey || journey.infants.length === 0 || !baby) return <EmptyState title="No baby" body="Add a baby profile first." />;
@@ -23,6 +26,7 @@ export default function DiaperPage() {
           x.dateTime = draft.dateTime;
           x.type = draft.type as "wet" | "soiled" | "mixed" | "dry";
           x.notes = draft.notes || undefined;
+          x.voiceNotes = vn.get();
         }
       });
     } else {
@@ -30,16 +34,17 @@ export default function DiaperPage() {
         d.diaperLogs.push({
           id: uid(), userId: userId!, infantId: baby.id, dateTime: draft.dateTime,
           type: draft.type as "wet" | "soiled" | "mixed" | "dry",
-          notes: draft.notes || undefined, createdAt: new Date().toISOString(),
+          notes: draft.notes || undefined, voiceNotes: vn.get(), createdAt: new Date().toISOString(),
         });
       });
     }
-    reset(); setEditingId(null); setShowForm(false);
+    reset(); setEditingId(null); vn.clear(); setShowForm(false);
   }
 
   function startEdit(d: typeof logs[0]) {
     setEditingId(d.id);
     setDraft({ dateTime: d.dateTime.slice(0, 16), type: d.type, notes: d.notes ?? "" });
+    vn.set(d.voiceNotes);
     setShowForm(true);
   }
 
@@ -47,6 +52,7 @@ export default function DiaperPage() {
     setShowForm(false);
     setEditingId(null);
     reset();
+    vn.clear();
   }
 
   function deleteLog(id: string) {
@@ -64,7 +70,7 @@ export default function DiaperPage() {
               <Field label="Date & time" name="dateTime" type="datetime-local" value={draft.dateTime} onChange={onChange} required />
               <Field label="Type" name="type" value={draft.type} onChange={onChange} options={[{ value: "wet", label: "Wet" }, { value: "soiled", label: "Soiled" }, { value: "mixed", label: "Mixed" }, { value: "dry", label: "Dry" }]} />
             </div>
-            <Field label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Optional" />
+            <Field label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Optional" onVoiceNote={vn.onVoiceNote} />
           </form>
           <div className="mc-appt-modal-actions">
             <Button onClick={() => saveLog()}>{editingId ? "Save changes" : "Save"}</Button>
@@ -80,6 +86,7 @@ export default function DiaperPage() {
                 <div className="mc-appointment-main">
                   <b>{d.type.charAt(0).toUpperCase() + d.type.slice(1)}</b>
                   <small>{formatDateTime(d.dateTime)}{d.notes ? ` · ${d.notes}` : ""}</small>
+                  <VoiceNoteList notes={d.voiceNotes} />
                 </div>
                 <div className="mc-appointment-actions">
                   <EditPill onClick={() => startEdit(d)} />

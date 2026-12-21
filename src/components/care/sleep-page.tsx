@@ -3,12 +3,15 @@
 import { useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
 import { formatDate, useUser, Panel, Field, Button, EmptyState, ConfirmButton, EditPill, useDraft, FormModal, useSelectedInfant, BabySwitcher } from "./ui";
+import { useVoiceNotes } from "@/lib/use-voice-notes";
+import { VoiceNoteList } from "@/components/voice/voice-note-player";
 
 export default function SleepPage() {
   const { db, userId, journey } = useUser();
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const { draft, onChange, setDraft, reset } = useDraft({ date: new Date().toISOString().slice(0, 10), startTime: "", endTime: "", isNap: "false", notes: "" });
+  const vn = useVoiceNotes();
   const { infant: baby, selectedId, select } = useSelectedInfant(journey?.infants ?? []);
 
   if (!userId || !journey || journey.infants.length === 0 || !baby) return <EmptyState title="No baby" body="Add a baby profile first." />;
@@ -26,6 +29,7 @@ export default function SleepPage() {
           s.endTime = draft.endTime || undefined;
           s.isNap = draft.isNap === "true";
           s.notes = draft.notes || undefined;
+          s.voiceNotes = vn.get();
         }
       });
     } else {
@@ -33,16 +37,17 @@ export default function SleepPage() {
         d.sleepLogs.push({
           id: uid(), userId: userId!, infantId: baby.id, date: draft.date,
           startTime: draft.startTime, endTime: draft.endTime || undefined,
-          isNap: draft.isNap === "true", notes: draft.notes || undefined, createdAt: new Date().toISOString(),
+          isNap: draft.isNap === "true", notes: draft.notes || undefined, voiceNotes: vn.get(), createdAt: new Date().toISOString(),
         });
       });
     }
-    reset(); setEditingId(null); setShowForm(false);
+    reset(); setEditingId(null); vn.clear(); setShowForm(false);
   }
 
   function startEdit(s: typeof logs[0]) {
     setEditingId(s.id);
     setDraft({ date: s.date, startTime: s.startTime, endTime: s.endTime ?? "", isNap: s.isNap ? "true" : "false", notes: s.notes ?? "" });
+    vn.set(s.voiceNotes);
     setShowForm(true);
   }
 
@@ -50,6 +55,7 @@ export default function SleepPage() {
     setShowForm(false);
     setEditingId(null);
     reset();
+    vn.clear();
   }
 
   function deleteLog(id: string) {
@@ -69,7 +75,7 @@ export default function SleepPage() {
               <Field label="Start time" name="startTime" type="time" value={draft.startTime} onChange={onChange} required />
               <Field label="End time" name="endTime" type="time" value={draft.endTime} onChange={onChange} />
             </div>
-            <Field label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Optional" />
+            <Field label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Optional" onVoiceNote={vn.onVoiceNote} />
           </form>
           <div className="mc-appt-modal-actions">
             <Button onClick={() => saveLog()}>{editingId ? "Save changes" : "Save"}</Button>
@@ -85,6 +91,7 @@ export default function SleepPage() {
                 <div className="mc-appointment-main">
                   <b>{s.isNap ? "Nap" : "Night sleep"}</b>
                   <small>{formatDate(s.date)} · {s.startTime}{s.endTime ? ` – ${s.endTime}` : " (ongoing)"}{s.notes ? ` · ${s.notes}` : ""}</small>
+                  <VoiceNoteList notes={s.voiceNotes} />
                 </div>
                 <div className="mc-appointment-actions">
                   <EditPill onClick={() => startEdit(s)} />

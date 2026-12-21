@@ -3,12 +3,15 @@
 import { useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
 import { formatDate, useUser, Panel, Field, Button, EmptyState, ConfirmButton, EditPill, LineChart, useDraft, FormModal, useSelectedInfant, BabySwitcher } from "./ui";
+import { useVoiceNotes } from "@/lib/use-voice-notes";
+import { VoiceNoteList } from "@/components/voice/voice-note-player";
 
 export default function GrowthPage() {
   const { db, userId, journey } = useUser();
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const { draft, onChange, setDraft, reset } = useDraft({ date: new Date().toISOString().slice(0, 10), weightKg: "", lengthCm: "", headCircumferenceCm: "", notes: "" });
+  const vn = useVoiceNotes();
   const { infant: baby, selectedId, select } = useSelectedInfant(journey?.infants ?? []);
 
   if (!userId || !journey || journey.infants.length === 0 || !baby) return <EmptyState title="No baby" body="Add a baby profile first." />;
@@ -22,6 +25,7 @@ export default function GrowthPage() {
       lengthCm: draft.lengthCm ? parseFloat(draft.lengthCm) : undefined,
       headCircumferenceCm: draft.headCircumferenceCm ? parseFloat(draft.headCircumferenceCm) : undefined,
       notes: draft.notes || undefined,
+      voiceNotes: vn.get(),
     };
     if (editingId) {
       updateDb((d) => {
@@ -33,7 +37,7 @@ export default function GrowthPage() {
         d.growthRecords.push({ id: uid(), userId: userId!, infantId: baby.id, ...values, createdAt: new Date().toISOString() });
       });
     }
-    reset(); setEditingId(null); setShowForm(false);
+    reset(); setEditingId(null); vn.clear(); setShowForm(false);
   }
 
   function startEdit(r: typeof records[0]) {
@@ -45,6 +49,7 @@ export default function GrowthPage() {
       headCircumferenceCm: r.headCircumferenceCm?.toString() ?? "",
       notes: r.notes ?? "",
     });
+    vn.set(r.voiceNotes);
     setShowForm(true);
   }
 
@@ -52,6 +57,7 @@ export default function GrowthPage() {
     setShowForm(false);
     setEditingId(null);
     reset();
+    vn.clear();
   }
 
   function deleteRecord(id: string) {
@@ -76,7 +82,7 @@ export default function GrowthPage() {
               <Field label="Length (cm)" name="lengthCm" type="number" step="0.1" min="0" value={draft.lengthCm} onChange={onChange} placeholder="e.g. 52" />
               <Field label="Head circumference (cm)" name="headCircumferenceCm" type="number" step="0.1" min="0" value={draft.headCircumferenceCm} onChange={onChange} placeholder="e.g. 35" />
             </div>
-            <Field label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Optional" />
+            <Field label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Optional" onVoiceNote={vn.onVoiceNote} />
           </form>
           <div className="mc-appt-modal-actions">
             <Button onClick={() => saveRecord()}>{editingId ? "Save changes" : "Save"}</Button>
@@ -95,6 +101,7 @@ export default function GrowthPage() {
                 <div className="mc-appointment-main">
                   <b>{formatDate(r.date)}</b>
                   <small>{[r.weightKg ? `${r.weightKg} kg` : "", r.lengthCm ? `${r.lengthCm} cm` : "", r.headCircumferenceCm ? `HC ${r.headCircumferenceCm} cm` : ""].filter(Boolean).join(" · ")}{r.notes ? ` · ${r.notes}` : ""}</small>
+                  <VoiceNoteList notes={r.voiceNotes} />
                 </div>
                 <div className="mc-appointment-actions">
                   <EditPill onClick={() => startEdit(r)} />

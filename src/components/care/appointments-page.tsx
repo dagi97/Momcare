@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
 import type { Appointment } from "@/lib/momcare/types";
 import { formatDate, todayIso, useUser, Panel, Field, TextArea, Button, EmptyState, useDraft, FormModal, EditPill, ConfirmButton } from "./ui";
+import { useVoiceNotes } from "@/lib/use-voice-notes";
+import { VoiceNoteList } from "@/components/voice/voice-note-player";
 import TearOffCalendar, { type CalendarNotes, type NoteColor } from "@/components/ui/tear-off-calendar";
 import DateCalendar from "@/components/ui/date-calendar";
 import TimePicker from "@/components/ui/time-picker";
@@ -48,6 +50,7 @@ export default function AppointmentsPage() {
   const [filter, setFilter] = useState<"upcoming" | "past" | "all">("upcoming");
   const [query, setQuery] = useState("");
   const { draft, setDraft, onChange, reset } = useDraft({ title: "", date: "", time: "", facility: "", providerName: "", notes: "" });
+  const vn = useVoiceNotes();
 
   const today = todayIso();
 
@@ -96,6 +99,7 @@ export default function AppointmentsPage() {
 
   function openAdd(date = "") {
     reset();
+    vn.clear();
     if (date) setDraft((d) => ({ ...d, date }));
     setEditingId(null);
     setFormOpen(true);
@@ -108,6 +112,7 @@ export default function AppointmentsPage() {
 
   function openEdit(a: Appointment) {
     setDraft({ title: a.title, date: a.date, time: a.time ?? "", facility: a.facility ?? "", providerName: a.providerName ?? "", notes: a.notes ?? "" });
+    vn.set(a.voiceNotes);
     setEditingId(a.id);
     setFormOpen(true);
   }
@@ -117,6 +122,7 @@ export default function AppointmentsPage() {
     setDateOpen(false);
     setEditingId(null);
     reset();
+    vn.clear();
   }
 
   function saveAppointment(e?: FormEvent) {
@@ -133,13 +139,14 @@ export default function AppointmentsPage() {
           a.facility = draft.facility || undefined;
           a.providerName = draft.providerName || undefined;
           a.notes = draft.notes || undefined;
+          a.voiceNotes = vn.get();
         }
       } else {
         d.appointments.push({
           id: uid(), userId, pregnancyId: journey?.activePregnancy?.id,
           title: draft.title, date: draft.date, time: draft.time || undefined,
           facility: draft.facility || undefined, providerName: draft.providerName || undefined,
-          notes: draft.notes || undefined, status: "upcoming", createdAt: now,
+          notes: draft.notes || undefined, voiceNotes: vn.get(), status: "upcoming", createdAt: now,
         });
         d.reminders.push({ id: uid(), userId, label: `Appointment: ${draft.title}`, dueAt: `${draft.date}T${draft.time || "09:00"}`, kind: "appointment", done: false, createdAt: now });
       }
@@ -204,6 +211,7 @@ export default function AppointmentsPage() {
                   <small>{formatDate(a.date)}{a.time ? ` · ${a.time}` : ""}</small>
                   {a.facility && <small>{a.facility}{a.providerName ? ` · ${a.providerName}` : ""}</small>}
                   {a.notes && <p>{a.notes}</p>}
+                  <VoiceNoteList notes={a.voiceNotes} />
                 </div>
                 <div className="mc-appointment-actions">
                   <EditPill onClick={() => openEdit(a)} />
@@ -229,6 +237,7 @@ export default function AppointmentsPage() {
                     <small>{a.time ? `${a.time} · ` : ""}{a.status}</small>
                     {a.facility && <small>{a.facility}{a.providerName ? ` · ${a.providerName}` : ""}</small>}
                     {a.notes && <p>{a.notes}</p>}
+                    <VoiceNoteList notes={a.voiceNotes} />
                   </div>
                   <div className="mc-appointment-actions">
                     <EditPill onClick={() => { setDayView(null); openEdit(a); }} />
@@ -290,7 +299,7 @@ export default function AppointmentsPage() {
                   )}
                 </div>
               </div>
-              <TextArea label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Anything to remember" rows={3} />
+              <TextArea label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Anything to remember" rows={3} onVoiceNote={vn.onVoiceNote} />
             </form>
             <div className="mc-appt-modal-actions">
               <Button onClick={() => saveAppointment()}>{editingId ? "Save changes" : "Save appointment"}</Button>

@@ -3,12 +3,15 @@
 import { useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
 import { formatDateTime, useUser, Panel, Field, Button, EmptyState, ConfirmButton, EditPill, useDraft, FormModal, useSelectedInfant, BabySwitcher } from "./ui";
+import { useVoiceNotes } from "@/lib/use-voice-notes";
+import { VoiceNoteList } from "@/components/voice/voice-note-player";
 
 export default function FeedingPage() {
   const { db, userId, journey } = useUser();
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const { draft, onChange, setDraft, reset } = useDraft({ dateTime: new Date().toISOString().slice(0, 16), type: "breastfeeding", durationMinutes: "", amountMl: "", notes: "" });
+  const vn = useVoiceNotes();
   const { infant: baby, selectedId, select } = useSelectedInfant(journey?.infants ?? []);
 
   if (!userId || !journey || journey.infants.length === 0 || !baby) return <EmptyState title="No baby" body="Add a baby profile first." />;
@@ -25,6 +28,7 @@ export default function FeedingPage() {
           f.durationMinutes = draft.durationMinutes ? parseInt(draft.durationMinutes) : undefined;
           f.amountMl = draft.amountMl ? parseFloat(draft.amountMl) : undefined;
           f.notes = draft.notes || undefined;
+          f.voiceNotes = vn.get();
         }
       });
     } else {
@@ -34,11 +38,11 @@ export default function FeedingPage() {
           type: draft.type as "breastfeeding" | "bottle" | "other",
           durationMinutes: draft.durationMinutes ? parseInt(draft.durationMinutes) : undefined,
           amountMl: draft.amountMl ? parseFloat(draft.amountMl) : undefined,
-          notes: draft.notes || undefined, createdAt: new Date().toISOString(),
+          notes: draft.notes || undefined, voiceNotes: vn.get(), createdAt: new Date().toISOString(),
         });
       });
     }
-    reset(); setEditingId(null); setShowForm(false);
+    reset(); setEditingId(null); vn.clear(); setShowForm(false);
   }
 
   function startEdit(f: typeof logs[0]) {
@@ -49,6 +53,7 @@ export default function FeedingPage() {
       amountMl: f.amountMl?.toString() ?? "",
       notes: f.notes ?? "",
     });
+    vn.set(f.voiceNotes);
     setShowForm(true);
   }
 
@@ -56,6 +61,7 @@ export default function FeedingPage() {
     setShowForm(false);
     setEditingId(null);
     reset();
+    vn.clear();
   }
 
   function deleteLog(id: string) {
@@ -75,7 +81,7 @@ export default function FeedingPage() {
               <Field label="Duration (min)" name="durationMinutes" type="number" min="1" value={draft.durationMinutes} onChange={onChange} placeholder="e.g. 15" />
               <Field label="Amount (ml)" name="amountMl" type="number" step="0.1" min="0" value={draft.amountMl} onChange={onChange} placeholder="e.g. 90" />
             </div>
-            <Field label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Optional" />
+            <Field label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Optional" onVoiceNote={vn.onVoiceNote} />
           </form>
           <div className="mc-appt-modal-actions">
             <Button onClick={() => saveLog()}>{editingId ? "Save changes" : "Save"}</Button>
@@ -91,6 +97,7 @@ export default function FeedingPage() {
                 <div className="mc-appointment-main">
                   <b>{f.type === "breastfeeding" ? "Breastfeeding" : f.type === "bottle" ? "Bottle" : "Other"}</b>
                   <small>{formatDateTime(f.dateTime)}{f.durationMinutes ? ` · ${f.durationMinutes} min` : ""}{f.amountMl ? ` · ${f.amountMl} ml` : ""}{f.notes ? ` · ${f.notes}` : ""}</small>
+                  <VoiceNoteList notes={f.voiceNotes} />
                 </div>
                 <div className="mc-appointment-actions">
                   <EditPill onClick={() => startEdit(f)} />

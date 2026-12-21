@@ -4,6 +4,16 @@
 
 export type ID = string;
 
+/** A recorded voice note a mother captured for a field/entry. */
+export interface VoiceNote {
+  url: string;          // data: URL (demo) or remote URL (backend)
+  mimeType: string;
+  durationSec: number;
+}
+
+/** Voice notes keyed by the form field name they were dictated into. */
+export type VoiceNotes = Record<string, VoiceNote>;
+
 export type PregnancyOutcomeType = "live_birth" | "stillbirth" | "miscarriage" | "other_loss";
 
 export type JourneySituation = "pregnant" | "delivered" | "loss";
@@ -115,6 +125,7 @@ export interface Appointment {
   facility?: string;
   providerName?: string;
   notes?: string;
+  voiceNotes?: VoiceNotes;
   status: "upcoming" | "completed" | "cancelled";
   reminderMinutes?: number;
   createdAt: string;
@@ -128,6 +139,7 @@ export interface SymptomLog {
   symptoms: string[];
   severity?: "mild" | "moderate" | "severe";
   notes?: string;
+  voiceNotes?: VoiceNotes;
   createdAt: string;
 }
 
@@ -138,6 +150,7 @@ export interface WeightLog {
   date: string;
   weightKg: number;
   notes?: string;
+  voiceNotes?: VoiceNotes;
   photoUrl?: string;
   createdAt: string;
 }
@@ -150,6 +163,7 @@ export interface WellbeingJournalEntry {
   emotionTags: string[];
   energyLevel?: 1 | 2 | 3 | 4 | 5; // self-reported, never scored
   sleepNotes?: string;
+  voiceNotes?: VoiceNotes;
   createdAt: string;
   updatedAt: string;
 }
@@ -181,6 +195,7 @@ export interface FeedingLog {
   durationMinutes?: number;
   amountMl?: number;
   notes?: string;
+  voiceNotes?: VoiceNotes;
   createdAt: string;
 }
 
@@ -193,6 +208,7 @@ export interface SleepLog {
   endTime?: string;          // empty = still sleeping
   isNap: boolean;
   notes?: string;
+  voiceNotes?: VoiceNotes;
   createdAt: string;
 }
 
@@ -203,6 +219,7 @@ export interface DiaperLog {
   dateTime: string;
   type: "wet" | "soiled" | "mixed" | "dry";
   notes?: string;
+  voiceNotes?: VoiceNotes;
   createdAt: string;
 }
 
@@ -215,6 +232,7 @@ export interface GrowthRecord {
   lengthCm?: number;
   headCircumferenceCm?: number;
   notes?: string;
+  voiceNotes?: VoiceNotes;
   createdAt: string;
 }
 
@@ -226,6 +244,7 @@ export interface VaccinationRecord {
   dateAdministered: string;
   doseNumber?: number;
   notes?: string;
+  voiceNotes?: VoiceNotes;
   createdAt: string;
 }
 
@@ -242,6 +261,7 @@ export interface MilestoneRecord {
   category: "motor" | "language" | "social" | "cognitive" | "other";
   observedDate: string;
   notes?: string;
+  voiceNotes?: VoiceNotes;
   media?: MilestoneMedia[];
   createdAt: string;
 }
@@ -282,6 +302,7 @@ export interface Booking {
   time: string;             // "HH:MM" 24h
   durationMinutes: number;
   notes?: string;           // non-sensitive booking notes only
+  voiceNotes?: VoiceNotes;
   status: BookingStatus;
   proposedDate?: string;    // provider-proposed reschedule
   proposedTime?: string;

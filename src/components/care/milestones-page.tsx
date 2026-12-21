@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
 import type { MilestoneMedia } from "@/lib/momcare/types";
 import { formatDate, useUser, Panel, Field, Button, EmptyState, ConfirmButton, EditPill, useDraft, FormModal, useSelectedInfant, BabySwitcher } from "./ui";
+import { useVoiceNotes } from "@/lib/use-voice-notes";
+import { VoiceNoteList } from "@/components/voice/voice-note-player";
 
 const CATEGORIES = [
   { value: "motor", label: "Motor" },
@@ -35,6 +37,7 @@ export default function MilestonesPage() {
   const [media, setMedia] = useState<MilestoneMedia[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { draft, onChange, setDraft, reset } = useDraft({ title: "", category: "motor", observedDate: new Date().toISOString().slice(0, 10), notes: "" });
+  const vn = useVoiceNotes();
   const { infant: baby, selectedId, select } = useSelectedInfant(journey?.infants ?? []);
 
   if (!userId || !journey || journey.infants.length === 0 || !baby) return <EmptyState title="No baby" body="Add a baby profile first." />;
@@ -57,6 +60,7 @@ export default function MilestonesPage() {
     setShowForm(false);
     setEditingId(null);
     setMedia([]);
+    vn.clear();
     if (fileInputRef.current) fileInputRef.current.value = "";
     reset();
   }
@@ -69,6 +73,7 @@ export default function MilestonesPage() {
       category: draft.category as "motor" | "language" | "social" | "cognitive" | "other",
       observedDate: draft.observedDate,
       notes: draft.notes || undefined,
+      voiceNotes: vn.get(),
       media: media.length ? media : undefined,
     };
     if (editingId) {
@@ -88,6 +93,7 @@ export default function MilestonesPage() {
     setEditingId(m.id);
     setDraft({ title: m.title, category: m.category, observedDate: m.observedDate, notes: m.notes ?? "" });
     setMedia(m.media ?? []);
+    vn.set(m.voiceNotes);
     setShowForm(true);
   }
 
@@ -119,7 +125,7 @@ export default function MilestonesPage() {
               <Field label="Category" name="category" value={draft.category} onChange={onChange} options={CATEGORIES} />
               <Field label="Date observed" name="observedDate" type="date" value={draft.observedDate} onChange={onChange} required />
             </div>
-            <Field label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Optional" />
+            <Field label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Optional" onVoiceNote={vn.onVoiceNote} />
             <div className="mc-field">
               <span>Photos & videos</span>
               <input
@@ -169,6 +175,7 @@ export default function MilestonesPage() {
                 <div className="mc-appointment-main">
                   <b>{m.title}</b>
                   <small>{formatDate(m.observedDate)} · {m.category}{m.notes ? ` · ${m.notes}` : ""}</small>
+                  <VoiceNoteList notes={m.voiceNotes} />
                   {m.media && m.media.length > 0 && (
                     <div className="mc-media-grid">
                       {m.media.map((med, i) =>

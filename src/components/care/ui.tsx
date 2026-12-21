@@ -9,6 +9,8 @@ import type { StaticImageData } from "next/image";
 import DateCalendar from "@/components/ui/date-calendar";
 import TimePicker from "@/components/ui/time-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import VoiceInputButton from "@/components/voice/voice-input-button";
+import type { VoiceNote } from "@/lib/momcare/types";
 import { useMomCareDb, useSessionUserId, updateDb, uid } from "@/lib/momcare/store";
 import { getMotherJourney } from "@/lib/momcare/stage";
 import { todayIso, formatDate, formatDateTime } from "@/lib/momcare/dates";
@@ -248,6 +250,10 @@ function DateTimeField({ label, name, value, onChange, required }: {
 
 const SELECT_EMPTY = "__mc_empty__";
 
+// Free-text input types that benefit from voice dictation. Dates, times,
+// numbers, passwords, selects and pickers are excluded on purpose.
+const VOICE_INPUT_TYPES = new Set(["text", "email", "tel", "url", "search"]);
+
 function SelectField({ label, name, value, onChange, required, options }: {
   label: string; name: string; value: string; onChange: (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
   required?: boolean; options: { value: string; label: string }[];
@@ -277,10 +283,14 @@ function SelectField({ label, name, value, onChange, required, options }: {
   );
 }
 
-export function Field({ label, name, value, onChange, type = "text", placeholder, required, min, max, step, options }: {
+export function Field({ label, name, value, onChange, type = "text", placeholder, required, min, max, step, options, voice = true, onVoiceNote }: {
   label: string; name: string; value: string; onChange: (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
   type?: string; placeholder?: string; required?: boolean; min?: string; max?: string; step?: string;
   options?: { value: string; label: string }[];
+  /** Show a voice-dictation button. Defaults to true for free-text types. */
+  voice?: boolean;
+  /** When provided, dictated audio is recorded and reported here keyed by field name. */
+  onVoiceNote?: (name: string, note: VoiceNote | null) => void;
 }) {
   if (type === "date") {
     return <DateField label={label} name={name} value={value} onChange={onChange} required={required} min={min} max={max} />;
@@ -294,21 +304,38 @@ export function Field({ label, name, value, onChange, type = "text", placeholder
   if (options) {
     return <SelectField label={label} name={name} value={value} onChange={onChange} required={required} options={options} />;
   }
+  const showVoice = voice && VOICE_INPUT_TYPES.has(type);
+  const handleVoice = (next: string) => {
+    onChange({ currentTarget: { name, value: next } } as unknown as ChangeEvent<HTMLInputElement>);
+  };
   return (
     <label className="mc-field">
       <span>{label}</span>
-      <input name={name} type={type} value={value} onChange={onChange} placeholder={placeholder} required={required} min={min} max={max} step={step} />
+      <span className="mc-field-control">
+        <input name={name} type={type} value={value} onChange={onChange} placeholder={placeholder} required={required} min={min} max={max} step={step} />
+        {showVoice && <VoiceInputButton value={value} onAppend={handleVoice} onVoiceNote={onVoiceNote ? (note) => onVoiceNote(name, note) : undefined} />}
+      </span>
     </label>
   );
 }
 
-export function TextArea({ label, name, value, onChange, placeholder, rows = 4 }: {
+export function TextArea({ label, name, value, onChange, placeholder, rows = 4, voice = true, onVoiceNote }: {
   label: string; name: string; value: string; onChange: (e: ChangeEvent<HTMLTextAreaElement>) => void; placeholder?: string; rows?: number;
+  /** Show a voice-dictation button. Default true. */
+  voice?: boolean;
+  /** When provided, dictated audio is recorded and reported here keyed by field name. */
+  onVoiceNote?: (name: string, note: VoiceNote | null) => void;
 }) {
+  const handleVoice = (next: string) => {
+    onChange({ currentTarget: { name, value: next } } as unknown as ChangeEvent<HTMLTextAreaElement>);
+  };
   return (
     <label className="mc-field">
       <span>{label}</span>
-      <textarea name={name} value={value} onChange={onChange} placeholder={placeholder} rows={rows} />
+      <span className="mc-field-control mc-field-control-area">
+        <textarea name={name} value={value} onChange={onChange} placeholder={placeholder} rows={rows} />
+        {voice && <VoiceInputButton value={value} onAppend={handleVoice} onVoiceNote={onVoiceNote ? (note) => onVoiceNote(name, note) : undefined} />}
+      </span>
     </label>
   );
 }

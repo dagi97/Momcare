@@ -4,12 +4,15 @@ import { useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
 import { ETHIOPIAN_VACCINE_SCHEDULE } from "@/lib/momcare/seed";
 import { formatDate, useUser, Panel, Field, Button, EmptyState, ConfirmButton, EditPill, useDraft, FormModal, useSelectedInfant, BabySwitcher } from "./ui";
+import { useVoiceNotes } from "@/lib/use-voice-notes";
+import { VoiceNoteList } from "@/components/voice/voice-note-player";
 
 export default function VaccinationPage() {
   const { db, userId, journey } = useUser();
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const { draft, onChange, setDraft, reset } = useDraft({ vaccineName: "", dateAdministered: "", doseNumber: "", notes: "" });
+  const vn = useVoiceNotes();
   const { infant: baby, selectedId, select } = useSelectedInfant(journey?.infants ?? []);
 
   if (!userId || !journey || journey.infants.length === 0 || !baby) return <EmptyState title="No baby" body="Add a baby profile first." />;
@@ -23,6 +26,7 @@ export default function VaccinationPage() {
       dateAdministered: draft.dateAdministered,
       doseNumber: draft.doseNumber ? parseInt(draft.doseNumber) : undefined,
       notes: draft.notes || undefined,
+      voiceNotes: vn.get(),
     };
     if (editingId) {
       updateDb((d) => {
@@ -34,12 +38,13 @@ export default function VaccinationPage() {
         d.vaccinationRecords.push({ id: uid(), userId: userId!, infantId: baby.id, ...values, createdAt: new Date().toISOString() });
       });
     }
-    reset(); setEditingId(null); setShowForm(false);
+    reset(); setEditingId(null); vn.clear(); setShowForm(false);
   }
 
   function startEdit(v: typeof records[0]) {
     setEditingId(v.id);
     setDraft({ vaccineName: v.vaccineName, dateAdministered: v.dateAdministered, doseNumber: v.doseNumber?.toString() ?? "", notes: v.notes ?? "" });
+    vn.set(v.voiceNotes);
     setShowForm(true);
   }
 
@@ -47,6 +52,7 @@ export default function VaccinationPage() {
     setShowForm(false);
     setEditingId(null);
     reset();
+    vn.clear();
   }
 
   function deleteRecord(id: string) {
@@ -67,7 +73,7 @@ export default function VaccinationPage() {
               <Field label="Date administered" name="dateAdministered" type="date" value={draft.dateAdministered} onChange={onChange} required />
               <Field label="Dose number" name="doseNumber" type="number" min="1" value={draft.doseNumber} onChange={onChange} placeholder="e.g. 1" />
             </div>
-            <Field label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Optional" />
+            <Field label="Notes" name="notes" value={draft.notes} onChange={onChange} placeholder="Optional" onVoiceNote={vn.onVoiceNote} />
           </form>
           <div className="mc-appt-modal-actions">
             <Button onClick={() => saveRecord()}>{editingId ? "Save changes" : "Save"}</Button>
@@ -95,6 +101,7 @@ export default function VaccinationPage() {
                 <div className="mc-appointment-main">
                   <b>{v.vaccineName}{v.doseNumber ? ` · Dose ${v.doseNumber}` : ""}</b>
                   <small>{formatDate(v.dateAdministered)}{v.notes ? ` · ${v.notes}` : ""}</small>
+                  <VoiceNoteList notes={v.voiceNotes} />
                 </div>
                 <div className="mc-appointment-actions">
                   <EditPill onClick={() => startEdit(v)} />

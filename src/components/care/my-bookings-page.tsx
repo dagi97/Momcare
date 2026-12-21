@@ -19,6 +19,7 @@ import {
 import { todayIso } from "@/lib/momcare/dates";
 import type { Booking, BookingStatus } from "@/lib/momcare/types";
 import { KIND_LABEL } from "@/lib/mocks/support";
+import { VoiceNoteList } from "@/components/voice/voice-note-player";
 
 const STATUS_LABEL: Record<BookingStatus, string> = {
   pending: "Pending",
@@ -157,6 +158,7 @@ export default function MyBookingsPage() {
                   )}
                   {b.noShowReportedBy && <small style={{ color: "var(--mc-rose, #B94F78)", fontWeight: 700 }}>No-show reported</small>}
                   {b.notes && <small>“{b.notes}”</small>}
+                  <VoiceNoteList notes={b.voiceNotes} />
                 </div>
                 <div className="mc-appointment-actions">
                   <span className={pillClass(statusTone(b.status))} style={{ cursor: "default" }}>

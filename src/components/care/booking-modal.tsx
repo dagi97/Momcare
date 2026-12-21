@@ -7,6 +7,8 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { useUser, Field, Button, Notice } from "./ui";
+import VoiceInputButton from "@/components/voice/voice-input-button";
+import { useVoiceNotes } from "@/lib/use-voice-notes";
 import DateCalendar from "@/components/ui/date-calendar";
 import { todayIso, addDays } from "@/lib/momcare/dates";
 import { createBooking, bookingDurationOverlap } from "@/lib/momcare/bookings";
@@ -32,6 +34,7 @@ export default function BookingModal({ listing, service, onClose }: {
   const [time, setTime] = useState("");
   const [notes, setNotes] = useState("");
   const [infantId, setInfantId] = useState("");
+  const vn = useVoiceNotes();
   const [error, setError] = useState("");
   const [calOpen, setCalOpen] = useState(true);
 
@@ -60,6 +63,7 @@ export default function BookingModal({ listing, service, onClose }: {
       time,
       durationMinutes: service.durationMinutes,
       notes: notes.trim() || undefined,
+      voiceNotes: vn.get(),
       pregnancyId: journey?.activePregnancy?.id,
       infantId: infantId || undefined,
     });
@@ -152,13 +156,16 @@ export default function BookingModal({ listing, service, onClose }: {
                   )}
                   <div className="mc-field" style={{ gridColumn: "1 / -1" }}>
                     <span>Notes (optional)</span>
-                    <textarea
-                      className="mc-textarea"
-                      rows={3}
-                      placeholder="Anything the provider should know — please don't include medical details."
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                    />
+                    <span className="mc-field-control mc-field-control-area">
+                      <textarea
+                        className="mc-textarea"
+                        rows={3}
+                        placeholder="Anything the provider should know — please don't include medical details."
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                      />
+                      <VoiceInputButton value={notes} onAppend={(next) => setNotes(next)} onVoiceNote={(note) => vn.onVoiceNote("notes", note)} label="Dictate note" />
+                    </span>
                   </div>
                 </div>
                 {error && <Notice tone="warn">{error}</Notice>}

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { updateDb, uid } from "@/lib/momcare/store";
 import { formatDate, useUser, Panel, Field, TextArea, Button, EmptyState, ConfirmButton, EditPill, LineChart, useDraft, FormModal } from "./ui";
+import { useVoiceNotes } from "@/lib/use-voice-notes";
+import { VoiceNoteList } from "@/components/voice/voice-note-player";
 
 const SYMPTOMS = ["Nausea", "Fatigue", "Headache", "Back pain", "Swelling", "Heartburn", "Insomnia", "Mood changes", "Cramping", "Spotting", "Other"];
 
@@ -13,6 +15,8 @@ export default function HealthLogsPage() {
   const [showWeightForm, setShowWeightForm] = useState(false);
   const { draft: symDraft, setDraft: setSymDraft, onChange: symChange, reset: symReset } = useDraft({ date: new Date().toISOString().slice(0, 10), notes: "" });
   const { draft: wtDraft, setDraft: setWtDraft, onChange: wtChange, reset: wtReset } = useDraft({ date: new Date().toISOString().slice(0, 10), weightKg: "", notes: "", photoUrl: "" });
+  const symVn = useVoiceNotes();
+  const wtVn = useVoiceNotes();
   const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
   const [editingSymptomId, setEditingSymptomId] = useState<string | null>(null);
   const [editingWeightId, setEditingWeightId] = useState<string | null>(null);
@@ -29,17 +33,18 @@ export default function HealthLogsPage() {
     updateDb((d) => {
       if (editingSymptomId) {
         const l = d.symptomLogs.find((x) => x.id === editingSymptomId);
-        if (l) { l.date = symDraft.date; l.symptoms = selectedSymptoms; l.notes = symDraft.notes || undefined; }
+        if (l) { l.date = symDraft.date; l.symptoms = selectedSymptoms; l.notes = symDraft.notes || undefined; l.voiceNotes = symVn.get(); }
       } else {
-        d.symptomLogs.push({ id: uid(), userId: userId!, pregnancyId, date: symDraft.date, symptoms: selectedSymptoms, notes: symDraft.notes || undefined, createdAt: new Date().toISOString() });
+        d.symptomLogs.push({ id: uid(), userId: userId!, pregnancyId, date: symDraft.date, symptoms: selectedSymptoms, notes: symDraft.notes || undefined, voiceNotes: symVn.get(), createdAt: new Date().toISOString() });
       }
     });
-    setSelectedSymptoms([]); setEditingSymptomId(null); symReset(); setShowSymptomForm(false);
+    setSelectedSymptoms([]); setEditingSymptomId(null); symReset(); symVn.clear(); setShowSymptomForm(false);
   }
 
   function openEditSymptom(l: (typeof symptoms)[number]) {
     setSymDraft({ date: l.date, notes: l.notes ?? "" });
     setSelectedSymptoms(l.symptoms);
+    symVn.set(l.voiceNotes);
     setEditingSymptomId(l.id);
     setShowSymptomForm(true);
   }
@@ -51,16 +56,17 @@ export default function HealthLogsPage() {
     updateDb((d) => {
       if (editingWeightId) {
         const w = d.weightLogs.find((x) => x.id === editingWeightId);
-        if (w) { w.date = wtDraft.date; w.weightKg = kg; w.notes = wtDraft.notes || undefined; w.photoUrl = wtDraft.photoUrl || undefined; }
+        if (w) { w.date = wtDraft.date; w.weightKg = kg; w.notes = wtDraft.notes || undefined; w.photoUrl = wtDraft.photoUrl || undefined; w.voiceNotes = wtVn.get(); }
       } else {
-        d.weightLogs.push({ id: uid(), userId: userId!, pregnancyId, date: wtDraft.date, weightKg: kg, notes: wtDraft.notes || undefined, photoUrl: wtDraft.photoUrl || undefined, createdAt: new Date().toISOString() });
+        d.weightLogs.push({ id: uid(), userId: userId!, pregnancyId, date: wtDraft.date, weightKg: kg, notes: wtDraft.notes || undefined, voiceNotes: wtVn.get(), photoUrl: wtDraft.photoUrl || undefined, createdAt: new Date().toISOString() });
       }
     });
-    setEditingWeightId(null); wtReset(); setShowWeightForm(false);
+    setEditingWeightId(null); wtReset(); wtVn.clear(); setShowWeightForm(false);
   }
 
   function openEditWeight(w: (typeof weights)[number]) {
     setWtDraft({ date: w.date, weightKg: String(w.weightKg), notes: w.notes ?? "", photoUrl: w.photoUrl ?? "" });
+    wtVn.set(w.voiceNotes);
     setEditingWeightId(w.id);
     setShowWeightForm(true);
   }
@@ -79,7 +85,7 @@ export default function HealthLogsPage() {
           <>
             <div className="mb-4"><Button guide="log-symptoms" onClick={() => setShowSymptomForm(true)}>Log symptoms</Button></div>
             {showSymptomForm && (
-              <FormModal title={editingSymptomId ? "Edit symptom log" : "Log symptoms"} onClose={() => { setShowSymptomForm(false); setEditingSymptomId(null); setSelectedSymptoms([]); symReset(); }}>
+              <FormModal title={editingSymptomId ? "Edit symptom log" : "Log symptoms"} onClose={() => { setShowSymptomForm(false); setEditingSymptomId(null); setSelectedSymptoms([]); symReset(); symVn.clear(); }}>
               <form className="mc-form" onSubmit={addSymptom}>
                 <Field label="Date" name="date" type="date" value={symDraft.date} onChange={symChange} required />
                 <div className="mc-symptom-grid">
@@ -90,11 +96,11 @@ export default function HealthLogsPage() {
                     </label>
                   ))}
                 </div>
-                <TextArea label="Notes" name="notes" value={symDraft.notes} onChange={symChange} placeholder="How are you feeling?" rows={2} />
+                <TextArea label="Notes" name="notes" value={symDraft.notes} onChange={symChange} placeholder="How are you feeling?" rows={2} onVoiceNote={symVn.onVoiceNote} />
               </form>
               <div className="mc-appt-modal-actions">
                 <Button onClick={() => addSymptom()} disabled={selectedSymptoms.length === 0}>{editingSymptomId ? "Save changes" : "Save log"}</Button>
-                <Button variant="ghost" onClick={() => { setShowSymptomForm(false); setEditingSymptomId(null); setSelectedSymptoms([]); symReset(); }}>Cancel</Button>
+                <Button variant="ghost" onClick={() => { setShowSymptomForm(false); setEditingSymptomId(null); setSelectedSymptoms([]); symReset(); symVn.clear(); }}>Cancel</Button>
               </div>
               </FormModal>
             )}
@@ -102,7 +108,7 @@ export default function HealthLogsPage() {
               <ul className="mc-appointment-list">
                 {symptoms.map((l) => (
                   <li key={l.id}>
-                    <div className="mc-appointment-main"><b>{l.symptoms.join(", ")}</b><small>{formatDate(l.date)}{l.notes ? ` · ${l.notes}` : ""}</small></div>
+                    <div className="mc-appointment-main"><b>{l.symptoms.join(", ")}</b><small>{formatDate(l.date)}{l.notes ? ` · ${l.notes}` : ""}</small><VoiceNoteList notes={l.voiceNotes} /></div>
                     <div className="mc-appointment-actions">
                       <EditPill onClick={() => openEditSymptom(l)} />
                       <ConfirmButton label="Delete" onConfirm={() => deleteLog("symptomLogs", l.id)} />
@@ -116,13 +122,13 @@ export default function HealthLogsPage() {
           <>
             <div className="mb-4"><Button guide="log-weight" onClick={() => setShowWeightForm(true)}>Log weight</Button></div>
             {showWeightForm && (
-              <FormModal title={editingWeightId ? "Edit weight log" : "Log weight"} onClose={() => { setShowWeightForm(false); setEditingWeightId(null); wtReset(); }}>
+              <FormModal title={editingWeightId ? "Edit weight log" : "Log weight"} onClose={() => { setShowWeightForm(false); setEditingWeightId(null); wtReset(); wtVn.clear(); }}>
               <form className="mc-form" onSubmit={addWeight}>
                 <div className="mc-form-grid">
                   <Field label="Date" name="date" type="date" value={wtDraft.date} onChange={wtChange} required />
                   <Field label="Weight (kg)" name="weightKg" type="number" step="0.1" min="30" max="200" value={wtDraft.weightKg} onChange={wtChange} placeholder="e.g. 68.5" required />
                 </div>
-                <TextArea label="Notes" name="notes" value={wtDraft.notes} onChange={wtChange} placeholder="Optional" rows={2} />
+                <TextArea label="Notes" name="notes" value={wtDraft.notes} onChange={wtChange} placeholder="Optional" rows={2} onVoiceNote={wtVn.onVoiceNote} />
                 <label className="mc-field">
                   <span>Photo (optional)</span>
                   <input
@@ -141,7 +147,7 @@ export default function HealthLogsPage() {
               </form>
               <div className="mc-appt-modal-actions">
                 <Button onClick={() => addWeight()}>{editingWeightId ? "Save changes" : "Save weight"}</Button>
-                <Button variant="ghost" onClick={() => { setShowWeightForm(false); setEditingWeightId(null); wtReset(); }}>Cancel</Button>
+                <Button variant="ghost" onClick={() => { setShowWeightForm(false); setEditingWeightId(null); wtReset(); wtVn.clear(); }}>Cancel</Button>
               </div>
               </FormModal>
             )}
@@ -150,7 +156,7 @@ export default function HealthLogsPage() {
               <ul className="mc-appointment-list">
                 {weights.map((w) => (
                   <li key={w.id}>
-                    <div className="mc-appointment-main"><b>{w.weightKg} kg</b><small>{formatDate(w.date)}{w.notes ? ` · ${w.notes}` : ""}</small>{w.photoUrl && <img src={w.photoUrl} alt="Weight log" style={{ marginTop: 8, maxHeight: 120, borderRadius: 10, objectFit: "cover" }} />}</div>
+                    <div className="mc-appointment-main"><b>{w.weightKg} kg</b><small>{formatDate(w.date)}{w.notes ? ` · ${w.notes}` : ""}</small><VoiceNoteList notes={w.voiceNotes} />{w.photoUrl && <img src={w.photoUrl} alt="Weight log" style={{ marginTop: 8, maxHeight: 120, borderRadius: 10, objectFit: "cover" }} />}</div>
                     <div className="mc-appointment-actions">
                       <EditPill onClick={() => openEditWeight(w)} />
                       <ConfirmButton label="Delete" onConfirm={() => deleteLog("weightLogs", w.id)} />

@@ -7,7 +7,7 @@
 
 import { getDb, updateDb, uid } from "./store";
 import { todayIso } from "./dates";
-import type { Booking, BookingStatus, ID, SupportKind } from "./types";
+import type { Booking, BookingStatus, ID, SupportKind, VoiceNotes } from "./types";
 
 const ACTIVE_STATUSES: BookingStatus[] = ["pending", "confirmed", "reschedule_requested"];
 
@@ -43,6 +43,7 @@ export interface CreateBookingInput {
   time: string;
   durationMinutes: number;
   notes?: string;
+  voiceNotes?: VoiceNotes;
   pregnancyId?: ID;
   infantId?: ID;
 }
