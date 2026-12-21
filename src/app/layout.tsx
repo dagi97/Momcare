@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import ThemeSync from "@/components/ui/theme-sync";
-import "../index.css";
+import "./globals.css";
 
 export const metadata: Metadata = {
   title: "MomCare — Care, held together",

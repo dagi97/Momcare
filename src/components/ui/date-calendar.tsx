@@ -85,7 +85,7 @@ export function DateCalendar({
   onSelectDate,
   minDate,
   maxDate,
-  accent = "var(--mc-forest, #DB2777)",
+  accent = "var(--mc-forest, #B94F78)",
   locale = "en-US",
   weekStartsOn = 1,
   defaultMonth,

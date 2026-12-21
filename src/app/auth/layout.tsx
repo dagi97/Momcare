@@ -10,10 +10,10 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           height="100%"
           speed={0.35}
           colorBottom="#F9A8D4"
-          colorMid="#FCE7F3"
-          colorTop="#FFF5F9"
+          colorMid="#F4ECE8"
+          colorTop="#F8E5EC"
           colorBottom2="#93C5FD"
-          colorMid2="#DBEAFE"
+          colorMid2="#E5F2F9"
           colorTop2="#F5F9FF"
           split={0.5}
           style={{ background: "linear-gradient(180deg, #fbd0e4 0%, #e8f0fd 55%, #fdf3f6 100%)" }}

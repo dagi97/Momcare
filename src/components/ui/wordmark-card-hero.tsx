@@ -28,10 +28,10 @@ const FONT_HREF =
 const STRIPS = 7;
 
 const CSS =
-  ".wch-root{position:relative;width:100%;overflow:hidden;container-type:size;background:var(--wch-field);color:#3A1430;font-family:Inter,ui-sans-serif,system-ui,sans-serif;isolation:isolate}" +
+  ".wch-root{position:relative;width:100%;overflow:hidden;container-type:size;background:var(--wch-field);color:#352F38;font-family:Inter,ui-sans-serif,system-ui,sans-serif;isolation:isolate}" +
   ".wch-root *{box-sizing:border-box}" +
   ".wch-root img{max-width:none;display:block}" +
-  ".wch-top{position:absolute;top:clamp(10px,1.8cqh,18px);left:var(--wch-g);right:var(--wch-g);display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;z-index:6;color:#3A1430}" +
+  ".wch-top{position:absolute;top:clamp(10px,1.8cqh,18px);left:var(--wch-g);right:var(--wch-g);display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;z-index:6;color:#352F38}" +
   ".wch-top nav{display:flex;gap:clamp(10px,1.6cqw,22px)}" +
   ".wch-top a{color:inherit;text-decoration:none;opacity:.76;transition:opacity .2s ease}" +
   ".wch-top a:hover{opacity:1}" +
@@ -49,20 +49,20 @@ const CSS =
   ".wch-shadows .wch-ghost{animation-name:wch-fly-s}" +
   ".wch-bob{position:absolute;inset:0;transform-style:preserve-3d;animation:wch-bob 7s ease-in-out infinite;animation-delay:var(--b,0s)}" +
   ".wch-strip{position:absolute;top:0;height:100%;width:calc(var(--wch-cw) / " + STRIPS + " + .6px);transform-style:preserve-3d;transform-origin:0 50%}" +
-  ".wch-face{position:absolute;top:0;height:100%;width:var(--wch-cw);background:#BE185D;color:#f3eeef;overflow:hidden;backface-visibility:hidden}" +
+  ".wch-face{position:absolute;top:0;height:100%;width:var(--wch-cw);background:#853653;color:#f3eeef;overflow:hidden;backface-visibility:hidden}" +
   ".wch-clip{position:absolute;inset:0;overflow:hidden}" +
-  ".wch-shadows .wch-face{background:#BE185D}" +
+  ".wch-shadows .wch-face{background:#853653}" +
   ".wch-shadows .wch-face>*{display:none}" +
   ".wch-name{position:absolute;left:9%;top:7%;right:9%;font-family:Inter,sans-serif;font-weight:600;font-size:calc(var(--wch-cw) * .105);line-height:1.02;letter-spacing:-.02em}" +
   ".wch-rule{position:absolute;left:9%;right:9%;top:47%;height:1px;background:rgba(255,255,255,.18)}" +
   ".wch-role{position:absolute;left:9%;top:36%;font-size:calc(var(--wch-cw) * .05);line-height:1.3;color:rgba(243, 238, 239,.7)}" +
   ".wch-role b{display:block;font-weight:500;color:#f3eeef}" +
-  ".wch-photo{position:absolute;right:9%;top:52%;width:52%;aspect-ratio:1;overflow:hidden;background:#FBCFE8}" +
+  ".wch-photo{position:absolute;right:9%;top:52%;width:52%;aspect-ratio:1;overflow:hidden;background:#EAE3E3}" +
   ".wch-photo img{width:100%;height:100%;object-fit:cover}" +
   ".wch-idx{position:absolute;left:9%;bottom:6%;font-size:calc(var(--wch-cw) * .045);color:rgba(243, 238, 239,.55);font-variant-numeric:tabular-nums}" +
   ".wch-foot{position:absolute;left:var(--wch-g);right:var(--wch-g);bottom:clamp(12px,2.4cqh,24px);display:flex;justify-content:space-between;align-items:flex-end;gap:20px;z-index:6}" +
-  ".wch-note{margin:0;max-width:380px;font-size:clamp(11px,1.55cqh,14px);line-height:1.55;color:#6B3A58}" +
-  ".wch-cta{display:inline-flex;align-items:center;gap:14px;min-height:46px;padding:0 10px 0 18px;background:#DB2777;color:#f6e8eb;font-size:13px;font-weight:600;text-decoration:none;transition:transform .25s cubic-bezier(.2,.7,.2,1)}" +
+  ".wch-note{margin:0;max-width:380px;font-size:clamp(11px,1.55cqh,14px);line-height:1.55;color:#5C5560}" +
+  ".wch-cta{display:inline-flex;align-items:center;gap:14px;min-height:46px;padding:0 10px 0 18px;background:#B94F78;color:#f6e8eb;font-size:13px;font-weight:600;text-decoration:none;transition:transform .25s cubic-bezier(.2,.7,.2,1)}" +
   ".wch-cta i{display:grid;place-items:center;width:28px;height:28px;border:1px solid rgba(255,255,255,.3);border-radius:50%;font-style:normal;transition:transform .25s}" +
   ".wch-cta:hover{transform:translateY(-2px)}" +
   ".wch-cta:hover i{transform:rotate(-45deg)}" +

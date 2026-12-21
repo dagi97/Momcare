@@ -8,27 +8,17 @@ import WorkspaceShell, { type ShellNavGroup } from "@/components/workspace-shell
 import DateCalendar from "@/components/ui/date-calendar";
 import TimePicker from "@/components/ui/time-picker";
 import { FormModal } from "@/components/care/ui";
+import {
+  dayOptions,
+  initialAppointments,
+  initialServices,
+  timeOptions,
+  type Appointment,
+  type AppointmentStatus,
+  type Service,
+} from "@/lib/mocks/provider";
 
 type ProviderPage = "Overview" | "Appointments" | "Services" | "Availability" | "Profile" | "Notifications" | "Settings";
-type AppointmentStatus = "Requested" | "Confirmed" | "Completed" | "Declined";
-type Appointment = { id: number; name: string; service: string; date: string; time: string; kind: string; status: AppointmentStatus };
-type Service = { id: number; name: string; category: string; price: string; status: "Active" | "Paused" };
-
-const initialAppointments: Appointment[] = [
-  { id: 1, name: "Hana T.", service: "Postnatal check-in", date: "Today · 11 Jun", time: "10:30 AM", kind: "In person", status: "Requested" },
-  { id: 2, name: "Sara M.", service: "Lactation consultation", date: "Today · 11 Jun", time: "1:00 PM", kind: "Video call", status: "Requested" },
-  { id: 3, name: "Mimi A.", service: "Pregnancy wellness visit", date: "Tomorrow · 12 Jun", time: "9:00 AM", kind: "In person", status: "Confirmed" },
-  { id: 4, name: "Liya T.", service: "New-parent support", date: "Fri · 14 Jun", time: "2:30 PM", kind: "In person", status: "Confirmed" },
-];
-
-const initialServices: Service[] = [
-  { id: 1, name: "Postnatal home visit", category: "Maternal care", price: "ETB 850", status: "Active" },
-  { id: 2, name: "New-parent support session", category: "Family support", price: "ETB 500", status: "Active" },
-  { id: 3, name: "Lactation consultation", category: "Infant feeding", price: "ETB 650", status: "Paused" },
-];
-
-const dayOptions = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const timeOptions = ["08:00 AM", "09:00 AM", "10:00 AM", "11:00 AM", "01:00 PM", "02:00 PM", "03:00 PM", "04:00 PM"];
 
 function MiniIcon({ name, size = 18 }: { name: "arrow" | "clock" | "check" | "pin" | "plus" | "calendar" | "shield" | "spark" | "bell" | "users" | "edit" | "trash" | "heart" | "file"; size?: number }) {
   const paths = {
@@ -177,7 +167,7 @@ export default function ProviderWorkspace({ page, providerType, onNavigate, onPr
     <div className="provider-page-content mc-page">
       <SectionHeading eyebrow={business ? "BOOKING DESK · ADDIS ABABA" : "CARE CALENDAR · ADDIS ABABA"} title={business ? "Bookings & visits" : "Appointments"} description={`Keep every family conversation ${business ? "and booking" : "clear, considerate, and on schedule"}.`} action={<button className="provider-primary" onClick={() => showToast("New appointment requests arrive through your MomCare listing.")}><MiniIcon name="plus" size={16}/> {business ? "Booking settings" : "Appointment settings"}</button>} />
       <section className="provider-stat-grid compact-stats"><article className="provider-stat-card"><div><small>Pending requests</small><b>{requests.length}</b><span>Respond when you can</span></div></article><article className="provider-stat-card"><div><small>Upcoming</small><b>{upcoming.length}</b><span>Confirmed in your calendar</span></div></article><article className="provider-stat-card"><div><small>Completed</small><b>{completed.length}</b><span>This care record</span></div></article></section>
-      <section className="provider-panel"><div className="provider-panel-head"><div><p className="provider-eyebrow">BOOKING CALENDAR</p><h2>Month view</h2></div></div><DateCalendar accent="#DB2777" weekStartsOn={1} className="max-w-none!"/></section>
+      <section className="provider-panel"><div className="provider-panel-head"><div><p className="provider-eyebrow">BOOKING CALENDAR</p><h2>Month view</h2></div></div><DateCalendar accent="#B94F78" weekStartsOn={1} className="max-w-none!"/></section>
       <section className="provider-panel"><div className="provider-panel-head"><div><p className="provider-eyebrow">SCHEDULE MANAGEMENT</p><h2>Requests & {business ? "bookings" : "appointments"}</h2></div><div className="provider-filter-tabs">{(["All", "Requests", "Upcoming", "History"] as const).map((filter) => <button className={activeFilter === filter ? "active" : ""} key={filter} onClick={() => setActiveFilter(filter)}>{filter}{filter === "Requests" && <i>{requests.length}</i>}</button>)}</div></div><div className="provider-table-head"><span>FAMILY</span><span>DATE & TIME</span><span>STATUS / ACTION</span></div><div className="provider-request-list full">{visibleAppointments.length ? visibleAppointments.map((appointment) => <AppointmentRow key={appointment.id} appointment={appointment} onAction={updateAppointment}/>) : <div className="provider-empty-state"><span><MiniIcon name="calendar" size={18}/></span><b>No {activeFilter.toLowerCase()} items</b><small>Try another view or check back later.</small></div>}</div></section>
       <div className="provider-sample-note"><MiniIcon name="shield" size={15}/><span>Booking and appointment examples are synthetic. Secure scheduling and messaging require a connected backend.</span></div>
     </div>
@@ -195,7 +185,7 @@ export default function ProviderWorkspace({ page, providerType, onNavigate, onPr
   const availabilityPage = (
     <div className="provider-page-content mc-page">
       <SectionHeading eyebrow="YOUR WORKING RHYTHM" title="Availability" description="Set the times families can request. You stay in control of your calendar." />
-      <form className="provider-availability-grid" onSubmit={saveAvailability}><section className="provider-panel"><div className="provider-panel-head"><div><p className="provider-eyebrow">WORKING DAYS</p><h2>Choose your days</h2></div><Status tone="sage">{`${days.length} days active`}</Status></div><p className="provider-supporting-copy">Select the days you usually welcome appointments or bookings.</p><div className="provider-day-list">{dayOptions.map((day) => <label className={days.includes(day) ? "selected" : ""} key={day}><input type="checkbox" checked={days.includes(day)} onChange={(event) => setDays((current) => event.target.checked ? [...current, day] : current.filter((item) => item !== day))}/><span>{day.slice(0, 3)}</span><i>{days.includes(day) ? "Available" : "Off"}</i></label>)}</div><div className="provider-date-field"><p className="provider-eyebrow">BLOCKED DATES</p><DateCalendar selectedDates={blockedDates} onSelectDate={toggleBlockedDate} accent="#DB2777" weekStartsOn={1} className="max-w-none!"/><small>Tap a day to block it — use this for leave, holidays, or a full day away.</small>{blockedDates.length > 0 && <div className="provider-blocked-list">{blockedDates.map((d) => <button type="button" key={d} onClick={() => toggleBlockedDate(d)}>{new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })} · unblock</button>)}</div>}</div></section><section className="provider-panel"><div className="provider-panel-head"><div><p className="provider-eyebrow">TIME WINDOWS</p><h2>Available slots</h2></div><span className="provider-timezone">EAT · Addis Ababa</span></div><p className="provider-supporting-copy">Families can request a time that you have marked available.</p><div className="provider-time-grid">{[...timeOptions, ...slots.filter((s) => !timeOptions.includes(s))].map((time) => <label className={slots.includes(time) ? "selected" : ""} key={time}><input type="checkbox" checked={slots.includes(time)} onChange={(event) => setSlots((current) => event.target.checked ? [...current, time] : current.filter((item) => item !== time))}/><MiniIcon name="clock" size={14}/>{time}</label>)}</div><div className="provider-custom-slot"><TimePicker value={customSlot} onChange={setCustomSlot} defaultToCurrent={false} showCurrentTimeButton={false}/><button type="button" className="provider-secondary-small" onClick={addCustomSlot} disabled={!customSlot}><MiniIcon name="plus" size={14}/> Add slot</button></div><div className="provider-slot-summary"><MiniIcon name="spark" size={16}/><span><b>{slots.length} time slots enabled</b><small>Changes apply to new requests only.</small></span></div></section><div className="provider-availability-submit"><p><MiniIcon name="shield" size={15}/> Your availability is only shared with families looking to book.</p><button className="provider-primary" type="submit">Save availability <MiniIcon name="arrow" size={15}/></button></div></form>
+      <form className="provider-availability-grid" onSubmit={saveAvailability}><section className="provider-panel"><div className="provider-panel-head"><div><p className="provider-eyebrow">WORKING DAYS</p><h2>Choose your days</h2></div><Status tone="sage">{`${days.length} days active`}</Status></div><p className="provider-supporting-copy">Select the days you usually welcome appointments or bookings.</p><div className="provider-day-list">{dayOptions.map((day) => <label className={days.includes(day) ? "selected" : ""} key={day}><input type="checkbox" checked={days.includes(day)} onChange={(event) => setDays((current) => event.target.checked ? [...current, day] : current.filter((item) => item !== day))}/><span>{day.slice(0, 3)}</span><i>{days.includes(day) ? "Available" : "Off"}</i></label>)}</div><div className="provider-date-field"><p className="provider-eyebrow">BLOCKED DATES</p><DateCalendar selectedDates={blockedDates} onSelectDate={toggleBlockedDate} accent="#B94F78" weekStartsOn={1} className="max-w-none!"/><small>Tap a day to block it — use this for leave, holidays, or a full day away.</small>{blockedDates.length > 0 && <div className="provider-blocked-list">{blockedDates.map((d) => <button type="button" key={d} onClick={() => toggleBlockedDate(d)}>{new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })} · unblock</button>)}</div>}</div></section><section className="provider-panel"><div className="provider-panel-head"><div><p className="provider-eyebrow">TIME WINDOWS</p><h2>Available slots</h2></div><span className="provider-timezone">EAT · Addis Ababa</span></div><p className="provider-supporting-copy">Families can request a time that you have marked available.</p><div className="provider-time-grid">{[...timeOptions, ...slots.filter((s) => !timeOptions.includes(s))].map((time) => <label className={slots.includes(time) ? "selected" : ""} key={time}><input type="checkbox" checked={slots.includes(time)} onChange={(event) => setSlots((current) => event.target.checked ? [...current, time] : current.filter((item) => item !== time))}/><MiniIcon name="clock" size={14}/>{time}</label>)}</div><div className="provider-custom-slot"><TimePicker value={customSlot} onChange={setCustomSlot} defaultToCurrent={false} showCurrentTimeButton={false}/><button type="button" className="provider-secondary-small" onClick={addCustomSlot} disabled={!customSlot}><MiniIcon name="plus" size={14}/> Add slot</button></div><div className="provider-slot-summary"><MiniIcon name="spark" size={16}/><span><b>{slots.length} time slots enabled</b><small>Changes apply to new requests only.</small></span></div></section><div className="provider-availability-submit"><p><MiniIcon name="shield" size={15}/> Your availability is only shared with families looking to book.</p><button className="provider-primary" type="submit">Save availability <MiniIcon name="arrow" size={15}/></button></div></form>
     </div>
   );
 
@@ -255,8 +245,8 @@ export function ProviderWorkspacePage({ providerType, section }: { providerType:
         onChange={(event) => router.push(workspacePath("provider", "pregnancy", page, event.target.value as ProviderType))}
         className="relative mt-2 w-full bg-transparent text-[11px] font-bold text-white outline-none"
       >
-        <option className="text-[#3A1430]" value="professional">Healthcare professional</option>
-        <option className="text-[#3A1430]" value="business">Business owner</option>
+        <option className="text-[#352F38]" value="professional">Healthcare professional</option>
+        <option className="text-[#352F38]" value="business">Business owner</option>
       </select>
     </div>
   );

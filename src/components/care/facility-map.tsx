@@ -7,9 +7,9 @@ import "leaflet/dist/leaflet.css";
 import type { HealthcareFacility } from "@/lib/momcare/types";
 
 const TYPE_COLORS: Record<string, string> = {
-  hospital: "#DB2777",
-  clinic: "#2563EB",
-  health_center: "#60A5FA",
+  hospital: "#B94F78",
+  clinic: "#397EAB",
+  health_center: "#91C4DF",
 };
 
 // Fallback coordinates for seeded facilities — covers databases saved
@@ -23,7 +23,7 @@ const FALLBACK_COORDS: Record<string, [number, number]> = {
 };
 
 function markerIcon(type: string, nearest = false) {
-  const color = TYPE_COLORS[type] || "#2563EB";
+  const color = TYPE_COLORS[type] || "#397EAB";
   return L.divIcon({
     className: "mc-facility-marker" + (nearest ? " is-nearest" : ""),
     html: `<span style="background:${color}"></span>`,
@@ -171,7 +171,7 @@ export default function FacilityMap({ facilities }: { facilities: HealthcareFaci
         />
         <MapReady onReady={handleReady} />
         <FitBounds points={boundsPoints} ready={mapReady} />
-        {mapReady && userPos && <CircleMarker center={userPos} radius={8} pathOptions={{ color: "#DB2777", weight: 2, fillColor: "#2563EB", fillOpacity: 0.9 }} />}
+        {mapReady && userPos && <CircleMarker center={userPos} radius={8} pathOptions={{ color: "#B94F78", weight: 2, fillColor: "#397EAB", fillOpacity: 0.9 }} />}
         {mapReady && userPos && <Marker position={userPos} icon={userIcon} />}
         {mapReady && withDistance.map((f) => (
           <Marker key={f.id} position={[f.lat, f.lng]} icon={icons.get(f.id)}>

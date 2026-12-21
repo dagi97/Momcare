@@ -32,7 +32,7 @@ import {
   app1Projects,
   app1Stats,
   app1User,
-} from "@/components/ui/app-1-utils/app-1-data";
+} from "@/lib/mocks/app1";
 
 const STATUS_VARIANT = {
   "In progress": "default",

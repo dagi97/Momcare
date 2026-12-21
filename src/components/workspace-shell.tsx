@@ -187,10 +187,10 @@ export default function WorkspaceShell({
           height="100%"
           speed={0.3}
           colorBottom="#F9A8D4"
-          colorMid="#FCE7F3"
-          colorTop="#FFF5F9"
+          colorMid="#F4ECE8"
+          colorTop="#F8E5EC"
           colorBottom2="#93C5FD"
-          colorMid2="#DBEAFE"
+          colorMid2="#E5F2F9"
           colorTop2="#F5F9FF"
           split={0.5}
           style={{ background: "linear-gradient(180deg, #fbd0e4 0%, #e8f0fd 55%, #fdf3f6 100%)" }}
@@ -200,13 +200,13 @@ export default function WorkspaceShell({
         <div className="sidebar-aurora" aria-hidden="true"><span /><span /></div>
         <div className="mc-sidebar-head relative flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="brand-mark relative grid h-10 w-10 place-items-center rounded-[14px] bg-[#DB2777] text-[#F43F8E]">
+            <div className="brand-mark relative grid h-10 w-10 place-items-center rounded-[14px] bg-[#B94F78] text-[#C9829B]">
               <span className="absolute h-4 w-4 rounded-full border-[1.5px] border-current" />
-              <span className="absolute translate-x-[5px] translate-y-[5px] h-2.5 w-2.5 rounded-full bg-[#F43F8E]" />
+              <span className="absolute translate-x-[5px] translate-y-[5px] h-2.5 w-2.5 rounded-full bg-[#C9829B]" />
             </div>
             <div className="mc-brand-text">
-              <div className="font-display text-[21px] leading-none text-[#3A1430]">momcare</div>
-              <div className="mt-1 text-[9px] font-bold uppercase tracking-[.19em] text-[#96708C]">Care, held together</div>
+              <div className="font-display text-[21px] leading-none text-[#352F38]">momcare</div>
+              <div className="mt-1 text-[9px] font-bold uppercase tracking-[.19em] text-[#817780]">Care, held together</div>
             </div>
           </div>
           {!isDesktop && (
@@ -263,7 +263,7 @@ export default function WorkspaceShell({
           <div className="profile-dock mc-topbar-profile">
             <div className="profile-avatar">{initials}<span /></div>
             <div className="min-w-0">
-              <div className="truncate text-xs font-bold text-[#DB2777]">{profileName}</div>
+              <div className="truncate text-xs font-bold text-[#B94F78]">{profileName}</div>
               <div className="truncate text-[10px] text-[#956d7a]">{profileDetail}</div>
             </div>
             {notificationsHref && (

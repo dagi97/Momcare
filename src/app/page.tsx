@@ -1,5 +1,5 @@
-import MomCareApp from "@/components/momcare-app";
+import MomCareLanding from "@/components/landing/momcare-landing";
 
 export default function HomePage() {
-  return <MomCareApp />;
+  return <MomCareLanding />;
 }

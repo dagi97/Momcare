@@ -1083,7 +1083,7 @@ export function TearOffCalendar({
   onNotesChange,
   onMonthChange,
   onTear,
-  accent = "#DB2777",
+  accent = "#B94F78",
   locale = "en-US",
   weekStartsOn = 0,
   fontFamily = FONT,

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { workspacePath } from "@/lib/app-routes";
 import WorkspaceShell, { type ShellNavGroup } from "@/components/workspace-shell";
-import { AdminDashboard } from "@/components/momcare-app";
+import { AdminDashboard } from "@/components/admin/admin-dashboard";
 import App1 from "@/components/ui/app-1";
 
 const ADMIN_NAV: [string, string][] = [

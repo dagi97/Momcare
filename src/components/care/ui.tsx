@@ -83,7 +83,7 @@ function DatePickerControl({ name, value, onChange, min, max, open, setOpen }: {
     <div className="mc-date-anchor">
       <button type="button" className="mc-calendar-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="mc-calendar-toggle-left">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: "0 0 auto", color: "var(--mc-forest, #DB2777)" }}>
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: "0 0 auto", color: "var(--mc-forest, #B94F78)" }}>
             <rect x="3" y="5" width="18" height="16" rx="3" />
             <path d="M16 3v4M8 3v4M3 10h18" />
           </svg>
@@ -103,7 +103,7 @@ function DatePickerControl({ name, value, onChange, min, max, open, setOpen }: {
               }}
               minDate={min}
               maxDate={max}
-              accent="var(--mc-forest, #DB2777)"
+              accent="var(--mc-forest, #B94F78)"
               weekStartsOn={1}
               compact
             />
@@ -372,8 +372,8 @@ export function LineChart({ points, label, unit, height = 160 }: { points: { dat
   return (
     <div className="mc-chart">
       <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ height }}>
-        <path d={path} fill="none" stroke="#DB2777" strokeWidth="2" />
-        {coords.map((c, i) => <circle key={`${c.date}-${i}`} cx={c.x} cy={c.y} r="3" fill="#F43F8E" />)}
+        <path d={path} fill="none" stroke="#B94F78" strokeWidth="2" />
+        {coords.map((c, i) => <circle key={`${c.date}-${i}`} cx={c.x} cy={c.y} r="3" fill="#C9829B" />)}
       </svg>
       <div className="mc-chart-labels">
         <span>{formatDate(sorted[0].date)}</span>

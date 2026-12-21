@@ -12,7 +12,7 @@ const STATUS_COLOR: Record<string, NoteColor> = { upcoming: "sky", completed: "m
 
 function CalendarIcon() {
   return (
-    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: "0 0 auto", color: "#DB2777" }}>
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: "0 0 auto", color: "#B94F78" }}>
       <rect x="3" y="5" width="18" height="16" rx="3" />
       <path d="M16 3v4M8 3v4M3 10h18" />
     </svg>
@@ -177,7 +177,7 @@ export default function AppointmentsPage() {
               notes={calendarNotes}
               onSelectDate={onPickDay}
               selectedDates={draft.date ? [draft.date] : []}
-              accent="#DB2777"
+              accent="#B94F78"
               weekStartsOn={1}
               className="max-w-none!"
             />
@@ -281,7 +281,7 @@ export default function AppointmentsPage() {
                             setDateOpen(false);
                           }}
                           defaultMonth={draft.date ? new Date(`${draft.date}T00:00:00`) : undefined}
-                          accent="#DB2777"
+                          accent="#B94F78"
                           weekStartsOn={1}
                           compact
                         />
