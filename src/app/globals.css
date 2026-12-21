@@ -3854,3 +3854,4 @@
 .mc-search-input:focus { border-color: var(--mc-forest, #352F38); box-shadow: 0 0 0 3px rgba(35,38,59,.1); }
 .mc-calendar-wrap { max-width: 380px; margin-top: 14px; }
 @media (max-width: 720px) { .mc-search-input { margin-left: 0; width: 100%; min-width: 0; } }
+.mc-pill-blue { background: #E3EEFB; color: #2563EB; border-color: #C3D9F7; }
