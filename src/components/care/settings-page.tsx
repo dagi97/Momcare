@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { updateDb, resetDb, setSessionUserId } from "@/lib/momcare/store";
 import { useUser, Panel, Button, Notice, ConfirmButton } from "./ui";
+import PartnerFamilyPanel from "./partner-family-panel";
 import { resolveMotherTheme } from "@/lib/momcare/theme";
 import { useRouter } from "next/navigation";
 
@@ -181,6 +182,7 @@ export default function SettingsPage() {
             </Button>
           </div>
         </div>
+        <PartnerFamilyPanel />
 
         <div className="mc-settings-section">
           <h3>Your data</h3>

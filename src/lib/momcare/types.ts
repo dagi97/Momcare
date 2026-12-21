@@ -309,6 +309,74 @@ export interface MotherProfile {
   onboardedAt: string;
 }
 
+// ---------- MomCare Together: partner & family collaboration ----------
+
+/** Granular permissions a mother can grant a connected partner. */
+export interface CollaboratorPermissions {
+  pregnancyProgress: boolean;   // stage, week, due date, milestones
+  appointments: boolean;        // maternal appointment info
+  babyDevelopment: boolean;     // weekly baby development + resources
+  vaccinations: boolean;        // vaccination schedules/records
+  reminders: boolean;           // shared reminders
+  babyCare: boolean;            // selected baby-care info (feeding/sleep/etc.)
+}
+
+export const DEFAULT_COLLABORATOR_PERMISSIONS: CollaboratorPermissions = {
+  pregnancyProgress: true,
+  appointments: true,
+  babyDevelopment: true,
+  vaccinations: false,
+  reminders: true,
+  babyCare: false,
+};
+
+export type InvitationStatus = "pending" | "accepted" | "expired" | "revoked";
+export type CollaboratorStatus = "active" | "removed";
+
+export interface ProfileInvitation {
+  id: ID;
+  maternalProfileUserId: ID;    // the mother who owns the profile
+  invitedContact: string;       // email or phone as entered
+  relationship?: string;        // e.g. "partner", "family"
+  tokenHash: string;            // SHA-256 of the raw token — never store raw
+  status: InvitationStatus;
+  expiresAt: string;            // ISO datetime
+  createdAt: string;
+  acceptedAt?: string;
+  acceptedByUserId?: ID;
+}
+
+export interface ProfileCollaborator {
+  id: ID;
+  maternalProfileUserId: ID;    // mother (profile owner)
+  userId: ID;                   // partner's own account
+  relationship?: string;
+  status: CollaboratorStatus;
+  permissions: CollaboratorPermissions;
+  invitedAt: string;
+  acceptedAt: string;
+  revokedAt?: string;
+}
+
+export type CollaborationAction =
+  | "invitation_created"
+  | "invitation_resent"
+  | "invitation_revoked"
+  | "invitation_accepted"
+  | "invitation_declined"
+  | "permissions_changed"
+  | "collaborator_removed"
+  | "partner_contribution";
+
+export interface CollaborationAuditEntry {
+  id: ID;
+  maternalProfileUserId: ID;
+  actorUserId: ID;
+  action: CollaborationAction;
+  detail?: string;
+  createdAt: string;
+}
+
 export interface MomCareDatabase {
   users: User[];
   motherProfiles: MotherProfile[];
@@ -335,6 +403,9 @@ export interface MomCareDatabase {
   articles: EducationalArticle[];
   knowledgeSources: KnowledgeSource[];
   aiConversations: AIConversation[];
+  profileInvitations: ProfileInvitation[];
+  profileCollaborators: ProfileCollaborator[];
+  collaborationAudit: CollaborationAuditEntry[];
 }
 
 export interface AIConversation {

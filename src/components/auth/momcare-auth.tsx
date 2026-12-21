@@ -267,6 +267,15 @@ export default function MomCareAuth({ mode, accountType }: MomCareAuthProps) {
     router.push(path);
   }
 
+  // If the user arrived via a MomCare Together invite link, return them to it.
+  function postAuthTarget(fallback: string): string {
+    try {
+      const pending = sessionStorage.getItem("mc-pending-invite");
+      if (pending) return `/invite/${pending}`;
+    } catch { /* ignore */ }
+    return fallback;
+  }
+
   // Real sign-in for the shadcn Auth card: returns the destination route.
   async function authSignIn(data: { email: string; password: string }) {
     const email = data.email.trim().toLowerCase();
@@ -278,7 +287,7 @@ export default function MomCareAuth({ mode, accountType }: MomCareAuthProps) {
     setSessionUserId(user.id);
     const journey = getMotherJourney(db, user.id);
     const stage = journey.primaryStage === "pregnancy" ? "pregnancy" : journey.primaryStage === "infant" ? "postpartum" : journey.primaryStage === "postpartum" ? "postpartum" : "loss";
-    return `/care/${stage}/today`;
+    return postAuthTarget(`/care/${stage}/today`);
   }
 
   const updateDraft = (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -330,7 +339,7 @@ export default function MomCareAuth({ mode, accountType }: MomCareAuthProps) {
     setSessionUserId(user.id);
     const journey = getMotherJourney(db, user.id);
     const stage = journey.primaryStage === "pregnancy" ? "pregnancy" : journey.primaryStage === "infant" ? "postpartum" : journey.primaryStage === "postpartum" ? "postpartum" : "loss";
-    leaveThen(`/care/${stage}/today`);
+    leaveThen(postAuthTarget(`/care/${stage}/today`));
   }
 
   async function submitSignupStep(event: FormEvent<HTMLFormElement>) {
@@ -420,7 +429,7 @@ export default function MomCareAuth({ mode, accountType }: MomCareAuthProps) {
 
     setSessionUserId(userId);
     const target = situation === "pregnant" ? "/care/pregnancy/today" : situation === "delivered" ? "/care/postpartum/today" : "/care/loss/today";
-    leaveThen(target);
+    leaveThen(postAuthTarget(target));
   }
 
   function addDaysSafe(iso: string, days: number): string {

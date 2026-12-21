@@ -33,6 +33,9 @@ export function emptyDatabase(): MomCareDatabase {
     articles: seedArticles(),
     knowledgeSources: seedSources(),
     aiConversations: [],
+    profileInvitations: [],
+    profileCollaborators: [],
+    collaborationAudit: [],
   };
 }
 
