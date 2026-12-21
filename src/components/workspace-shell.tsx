@@ -7,6 +7,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import Cloudscape from "@/components/ui/cloudscape";
+import { usePreserveScroll } from "@/lib/use-preserve-scroll";
 
 export type ShellNavItem = {
   label: string;
@@ -104,6 +105,7 @@ export default function WorkspaceShell({
   unreadCount = 0,
   onSignOut,
   sidebarExtra,
+  scrollKey = "mc-sidebar-scroll",
   children,
 }: {
   eyebrow: string;
@@ -117,6 +119,7 @@ export default function WorkspaceShell({
   unreadCount?: number;
   onSignOut: () => void;
   sidebarExtra?: ReactNode;
+  scrollKey?: string;
   children: ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -163,6 +166,8 @@ export default function WorkspaceShell({
       setCollapsed(localStorage.getItem("mc-sidebar-collapsed") === "1");
     } catch { /* ignore */ }
   }, []);
+
+  const sidebarNavRef = usePreserveScroll(scrollKey);
 
   function toggleCollapsed() {
     setCollapsed((c) => {
@@ -217,7 +222,7 @@ export default function WorkspaceShell({
         </div>
         {sidebarExtra}
         <div className="mt-6 flex items-center gap-3 px-3"><span className="text-[8px] font-bold uppercase tracking-[.2em] text-[#a88893]">{eyebrow}</span><span className="h-px flex-1 bg-[#dfd8da]"/></div>
-        <nav className="sidebar-nav">
+        <nav className="sidebar-nav" ref={sidebarNavRef}>
           {navGroups.map((group) => (
             <div key={group.label} className="mc-nav-group">
               <p className="mc-nav-group-label">{group.label}</p>

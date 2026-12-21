@@ -30,8 +30,9 @@ import GrowthPage from "./growth-page";
 import VaccinationPage from "./vaccination-page";
 import MilestonesPage from "./milestones-page";
 import AICompanionPage from "./ai-companion-page";
-import FacilitiesPage from "./facilities-page";
-import ProvidersPage from "./providers-page";
+import SupportDirectoryPage from "./support-directory-page";
+import FacilitiesDirectoryPage from "./facilities-directory-page";
+import MyBookingsPage from "./my-bookings-page";
 import LearnPage from "./learn-page";
 import NotificationsPage from "./notifications-page";
 import ProfilePage from "./profile-page";
@@ -41,6 +42,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import MotherDashboardHero from "./mother-dashboard-hero";
 import JourneyOverviewPanel from "./journey-overview-panel";
 import MomCareGuide from "@/components/guide/MomCareGuide";
+import { usePreserveScroll } from "@/lib/use-preserve-scroll";
 
 type NavItem = { label: string; slug: string; icon: string };
 type NavGroup = { label: string; items: NavItem[] };
@@ -102,8 +104,15 @@ const BABY_SLUGS = new Set(BABY_NAV.map((n) => n.slug));
 const EXPLORE_NAV: NavItem[] = [
   { label: "My journeys", slug: "journeys", icon: "heart" },
   { label: "AI companion", slug: "ask-nurture-ai", icon: "sparkles" },
-  { label: "Find support", slug: "find-support", icon: "pin" },
   { label: "Learn & explore", slug: "library", icon: "book-open" },
+];
+
+const FIND_SUPPORT_NAV: NavItem[] = [
+  { label: "Healthcare facilities", slug: "find-facilities", icon: "pin" },
+  { label: "Healthcare professionals", slug: "find-professionals", icon: "users" },
+  { label: "Maternal services", slug: "find-maternal-services", icon: "heart" },
+  { label: "Baby & child services", slug: "find-baby-services", icon: "baby" },
+  { label: "My bookings", slug: "my-bookings", icon: "calendar-check" },
 ];
 
 const ACCOUNT_NAV: NavItem[] = [
@@ -176,7 +185,12 @@ function pageFor(stage: JourneyStage, slug: string): ReactNode {
     case "baby-profile": return <InfantProfilePage />;
     case "journeys": return <JourneysPage />;
     case "ask-nurture-ai": return <AICompanionPage />;
-    case "find-support": return <div className="mc-page-grid"><FacilitiesPage /><ProvidersPage /></div>;
+    case "find-support":
+    case "find-facilities": return <FacilitiesDirectoryPage />;
+    case "find-professionals": return <SupportDirectoryPage kind="professional" />;
+    case "find-maternal-services": return <SupportDirectoryPage kind="maternal_service" />;
+    case "find-baby-services": return <SupportDirectoryPage kind="baby_service" />;
+    case "my-bookings": return <MyBookingsPage />;
     case "library": return <LearnPage />;
     case "notifications": return <NotificationsPage />;
     case "profile":
@@ -276,6 +290,8 @@ export default function MotherWorkspace({ stage: routeStage, section }: { stage:
     } catch { /* ignore */ }
   }, []);
 
+  const sidebarNavRef = usePreserveScroll("mc-sidebar-scroll-care");
+
   function toggleCollapsed() {
     setCollapsed((c) => {
       const next = !c;
@@ -293,10 +309,10 @@ export default function MotherWorkspace({ stage: routeStage, section }: { stage:
 
   const visibleStages = STAGE_ORDER.filter((s) => journey.stages.includes(s));
   const stageNav = visibleStages.map((s) => NAV[s]);
-  const allNavItems = [...stageNav.flatMap((g) => g.items), ...EXPLORE_NAV, ...ACCOUNT_NAV];
+  const allNavItems = [...stageNav.flatMap((g) => g.items), ...EXPLORE_NAV, ...FIND_SUPPORT_NAV, ...ACCOUNT_NAV];
 
   const currentSlug = section;
-  const isShared = [...EXPLORE_NAV, ...ACCOUNT_NAV].some((n) => n.slug === currentSlug);
+  const isShared = [...EXPLORE_NAV, ...FIND_SUPPORT_NAV, ...ACCOUNT_NAV].some((n) => n.slug === currentSlug);
   const stageForPage: JourneyStage = isShared
     ? journey.primaryStage
     : (visibleStages.find((s) => NAV[s].items.some((n) => n.slug === currentSlug)) ?? journey.primaryStage);
@@ -408,7 +424,7 @@ export default function MotherWorkspace({ stage: routeStage, section }: { stage:
             <small className="ml-1 text-[8px] font-semibold text-[#adb2be]">{stageLabel(journey.primaryStage)}</small>
           </div>
         </div>
-        <nav className="sidebar-nav">
+        <nav className="sidebar-nav" ref={sidebarNavRef}>
           {stageNav.map((group, gi) => {
             const stage = visibleStages[gi];
             if (stage === "postpartum" && navView === "baby") return null;
@@ -429,6 +445,10 @@ export default function MotherWorkspace({ stage: routeStage, section }: { stage:
           <div className="mc-nav-group">
             <p className="mc-nav-group-label">Explore</p>
             {EXPLORE_NAV.map((item) => navLink(item, journey.primaryStage, "explore", navOrder++))}
+          </div>
+          <div className="mc-nav-group">
+            <p className="mc-nav-group-label">Find support</p>
+            {FIND_SUPPORT_NAV.map((item) => navLink(item, journey.primaryStage, "support", navOrder++))}
           </div>
           <div className="mc-nav-group">
             <p className="mc-nav-group-label">Account</p>

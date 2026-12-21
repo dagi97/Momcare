@@ -63,6 +63,7 @@ export default function AdminWorkspace({ section }: { section: string }) {
       profileName="Sara Bekele"
       profileDetail="Content & safety admin"
       onSignOut={() => router.push("/auth/login")}
+      scrollKey="mc-sidebar-scroll-admin"
     >
       <AdminDashboard page={page} />
     </WorkspaceShell>

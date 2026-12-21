@@ -259,6 +259,48 @@ export interface Reminder {
   createdAt: string;
 }
 
+// ---------- Find Support & bookings ----------
+
+export type BookingStatus =
+  | "pending"
+  | "confirmed"
+  | "reschedule_requested"
+  | "completed"
+  | "cancelled"
+  | "rejected";
+
+export type SupportKind = "facility" | "professional" | "maternal_service" | "baby_service";
+
+export interface Booking {
+  id: ID;
+  userId: ID;               // mother who booked
+  providerId: ID;           // support listing / facility id
+  providerName: string;
+  providerKind: SupportKind;
+  serviceName: string;
+  date: string;             // ISO date
+  time: string;             // "HH:MM" 24h
+  durationMinutes: number;
+  notes?: string;           // non-sensitive booking notes only
+  status: BookingStatus;
+  proposedDate?: string;    // provider-proposed reschedule
+  proposedTime?: string;
+  statusHistory: { status: BookingStatus; at: string; by: ID; note?: string }[];
+  pregnancyId?: ID;
+  infantId?: ID;
+  createdAt: string;
+  updatedAt: string;
+  // Cancellation & no-show policy
+  cancellationCategory?: "early" | "late" | "last_minute" | "no_show";
+  cancelledBy?: ID;
+  cancelReason?: string;
+  cancelledAt?: string;
+  noShowReportedBy?: ID;
+  noShowReportedAt?: string;
+  noShowReporterIsMother?: boolean;
+  providerOwnerUserId?: ID; // provider-side user account, for notifications
+}
+
 export interface AppNotification {
   id: ID;
   userId: ID;
@@ -409,6 +451,7 @@ export interface MomCareDatabase {
   postpartumProfiles: PostpartumProfile[];
   infants: Infant[];
   appointments: Appointment[];
+  bookings: Booking[];
   symptomLogs: SymptomLog[];
   weightLogs: WeightLog[];
   journalEntries: WellbeingJournalEntry[];

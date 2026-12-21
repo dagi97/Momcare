@@ -14,6 +14,7 @@ import type { SharedProfileView } from "@/lib/momcare/collaboration";
 import { formatDate, todayIso } from "@/lib/momcare/dates";
 import { Panel, Button, Notice, EmptyState, Field, FormModal, ArticleCard, ArticleModal } from "@/components/care/ui";
 import Cloudscape from "@/components/ui/cloudscape";
+import { usePreserveScroll } from "@/lib/use-preserve-scroll";
 
 type PartnerSection = "overview" | "appointments" | "baby" | "reminders" | "learning";
 
@@ -357,6 +358,8 @@ export default function PartnerWorkspace({ section }: { section: string }) {
     return () => mq.removeEventListener("change", update);
   }, []);
 
+  const sidebarNavRef = usePreserveScroll("mc-sidebar-scroll-partner");
+
   if (!userId || !view) {
     return (
       <div className="mc-workspace" data-theme={theme}>
@@ -422,7 +425,7 @@ export default function PartnerWorkspace({ section }: { section: string }) {
           </label>
           <p className="mc-partner-note">You see only what {view.motherName.split(" ")[0]} has chosen to share.</p>
         </div>
-        <nav className="sidebar-nav">
+        <nav className="sidebar-nav" ref={sidebarNavRef}>
           <div className="mc-nav-group">
             <p className="mc-nav-group-label">Shared journey</p>
             {NAV.map((item, i) => (

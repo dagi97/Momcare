@@ -11,6 +11,10 @@ import { workspacePath, type ProviderType } from "@/lib/app-routes";
 import WorkspaceShell, { type ShellNavGroup } from "@/components/workspace-shell";
 import { DateCalendar } from "@/components/ui/date-calendar";
 import { Panel, Button, Notice, EmptyState, Field, TextArea, FormModal } from "@/components/care/ui";
+import { useMomCareDb } from "@/lib/momcare/store";
+import { bookingsForProvider, setBookingStatus } from "@/lib/momcare/bookings";
+import { cancelBookingWithReason, reportNoShow, isNoShowEligible, CANCELLATION_LABEL, CANCEL_REASONS, type CancellationCategory } from "@/lib/momcare/cancellation";
+import type { Booking } from "@/lib/momcare/types";
 import {
   initialAppointments,
   initialServices,
@@ -40,8 +44,17 @@ const APPT_STATUS_LABEL: Record<AppointmentStatus, string> = {
   Declined: "Rejected",
 };
 
-function StatusPill({ tone, children }: { tone: "sage" | "gold" | "rose" | "neutral"; children: ReactNode }) {
-  const cls = tone === "sage" ? "mc-pill mc-pill-sage" : tone === "gold" ? "mc-pill mc-pill-gold" : tone === "rose" ? "mc-pill mc-pill-rose" : "mc-pill mc-pill-neutral";
+const BOOKING_STATUS_LABEL: Record<Booking["status"], string> = {
+  pending: "Pending",
+  confirmed: "Confirmed",
+  reschedule_requested: "Reschedule proposed",
+  completed: "Completed",
+  cancelled: "Cancelled",
+  rejected: "Declined",
+};
+
+function StatusPill({ tone, children }: { tone: "sage" | "gold" | "rose" | "neutral" | "blue"; children: ReactNode }) {
+  const cls = tone === "sage" ? "mc-pill mc-pill-sage" : tone === "gold" ? "mc-pill mc-pill-gold" : tone === "rose" ? "mc-pill mc-pill-rose" : tone === "blue" ? "mc-pill mc-pill-blue" : "mc-pill mc-pill-neutral";
   return <span className={cls} style={{ cursor: "default" }}>{children}</span>;
 }
 
@@ -99,6 +112,14 @@ function ProviderWorkspace({
 }) {
   const business = providerType === "business";
   const person = business ? "Nurture Home Support" : "Dr. Meron Alem";
+  const ownerId = business ? "nurture-home" : "dr-meron";
+  const db = useMomCareDb();
+  const [rescheduleFor, setRescheduleFor] = useState<string | null>(null);
+  const [propDate, setPropDate] = useState("");
+  const [cancelBookingTarget, setCancelBookingTarget] = useState<Booking | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelEmergency, setCancelEmergency] = useState(false);
+  const [propTime, setPropTime] = useState("");
   const organization = business ? "Maternal & infant care business" : "Tikur Anbessa Specialized Hospital";
   const verification = business ? "Business verified" : "Professional verified";
 
@@ -123,6 +144,31 @@ function ProviderWorkspace({
 
   const pendingCount = appointments.filter((a) => a.status === "Requested").length;
   const confirmedCount = appointments.filter((a) => a.status === "Confirmed").length;
+  const providerBookings = useMemo(() => bookingsForProvider(ownerId), [db.bookings, ownerId]);
+
+  function handleProviderCancel(b: Booking) {
+    setCancelBookingTarget(b);
+    setCancelReason("");
+    setCancelEmergency(false);
+  }
+
+  function confirmProviderCancel() {
+    if (!cancelBookingTarget) return;
+    const result = cancelBookingWithReason(cancelBookingTarget.id, ownerId, { reason: cancelReason, emergency: cancelEmergency });
+    if (result.ok) {
+      const label = result.category ? CANCELLATION_LABEL[result.category as CancellationCategory].toLowerCase() : "";
+      showToast(`Booking cancelled${label ? ` — ${label}` : ""}.`);
+      setCancelBookingTarget(null);
+    } else {
+      showToast(result.error ?? "Could not cancel this booking.");
+    }
+  }
+
+  function handleProviderNoShow(b: Booking) {
+    const result = reportNoShow(b.id, ownerId, false);
+    showToast(result.ok ? "No-show reported — the mother has been notified." : result.error ?? "Could not report no-show.");
+  }
+
   const activeServices = services.filter((s) => s.status === "Active").length;
 
   const filteredAppointments = useMemo(() => {
@@ -330,7 +376,109 @@ function ProviderWorkspace({
           </ul>
         )}
       </Panel>
+
+      <Panel title="Online booking requests" action={<Button variant="ghost" onClick={() => onNavigate("Availability")}>Manage availability</Button>}>
+        {providerBookings.length === 0 ? (
+          <EmptyState title="No online bookings yet" body="When families book your services from Find support, requests will appear here." />
+        ) : (
+          <ul className="mc-list">
+            {providerBookings.map((b) => (
+              <li key={b.id}>
+                <div className="mc-appointment-main">
+                  <b>{b.serviceName}</b>
+                  <p>{b.providerName} · {b.date} · {b.time}</p>
+                  {b.notes && <small>“{b.notes}”</small>}
+                  {b.status === "reschedule_requested" && b.proposedDate && b.proposedTime && (
+                    <small style={{ color: "var(--mc-blue, #2563EB)", fontWeight: 700 }}>You proposed {b.proposedDate} at {b.proposedTime} — awaiting mother</small>
+                  )}
+                </div>
+                <div className="mc-appointment-actions">
+                  <StatusPill tone={b.status === "confirmed" ? "sage" : b.status === "pending" ? "gold" : b.status === "reschedule_requested" ? "blue" : b.status === "completed" ? "neutral" : "rose"}>
+                    {BOOKING_STATUS_LABEL[b.status]}
+                  </StatusPill>
+                  {b.status === "pending" && (
+                    <>
+                      <Button variant="secondary" onClick={() => setBookingStatus(b.id, "confirmed", ownerId)}>Accept</Button>
+                      <Button variant="ghost" onClick={() => setBookingStatus(b.id, "rejected", ownerId)}>Decline</Button>
+                      <Button variant="ghost" onClick={() => { setRescheduleFor(rescheduleFor === b.id ? null : b.id); setPropDate(""); setPropTime(""); }}>Propose time</Button>
+                    </>
+                  )}
+                  {b.status === "confirmed" && (
+                    <>
+                      <Button variant="secondary" onClick={() => setBookingStatus(b.id, "completed", ownerId)}>Mark done</Button>
+                      <Button variant="ghost" onClick={() => handleProviderCancel(b)}>Cancel</Button>
+                    </>
+                  )}
+                  {isNoShowEligible(b) && !b.noShowReportedBy && (
+                    <Button variant="ghost" onClick={() => handleProviderNoShow(b)}>Report no-show</Button>
+                  )}
+                </div>
+                {rescheduleFor === b.id && (
+                  <div className="mc-reschedule-row">
+                    <input type="date" className="mc-search-input" style={{ minWidth: 0, flex: "1 1 140px" }} value={propDate} onChange={(e) => setPropDate(e.target.value)} min={new Date().toISOString().slice(0, 10)} />
+                    <input type="time" className="mc-search-input" style={{ minWidth: 0, flex: "0 1 110px" }} value={propTime} onChange={(e) => setPropTime(e.target.value)} />
+                    <Button
+                      variant="secondary"
+                      disabled={!propDate || !propTime}
+                      onClick={() => {
+                        setBookingStatus(b.id, "reschedule_requested", ownerId, "Provider proposed a new time", { date: propDate, time: propTime });
+                        setRescheduleFor(null);
+                        showToast("New time proposed to the mother.");
+                      }}
+                    >
+                      Send proposal
+                    </Button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
       <Notice tone="info">You only see the family name and booking details needed to fulfill the visit — private health information stays with MomCare.</Notice>
+
+      {cancelBookingTarget && (
+        <div className="mc-modal-backdrop" onClick={() => setCancelBookingTarget(null)}>
+          <div className="mc-modal mc-booking-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Cancel booking">
+            <div className="mc-modal-head">
+              <div>
+                <h3>Cancel booking</h3>
+                <p>{cancelBookingTarget.serviceName} · {cancelBookingTarget.date} at {cancelBookingTarget.time}</p>
+              </div>
+              <button type="button" className="mc-modal-close" onClick={() => setCancelBookingTarget(null)} aria-label="Close">✕</button>
+            </div>
+            <div className="mc-booking-form">
+              <div className="mc-field">
+                <span>Reason for cancelling</span>
+                <div className="mc-blocked-list" style={{ marginTop: 0 }}>
+                  {CANCEL_REASONS.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      className={`mc-pill ${cancelReason === r ? "mc-pill-active" : "mc-pill-neutral"}`}
+                      onClick={() => setCancelReason(r)}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label className="mc-toggle-row" style={{ cursor: "pointer" }}>
+                <input type="checkbox" checked={cancelEmergency} onChange={(e) => setCancelEmergency(e.target.checked)} />
+                <span>
+                  <b>Healthcare emergency</b>
+                  <small>Emergencies are handled sensitively — no penalty applies.</small>
+                </span>
+              </label>
+              <Notice tone="info">Cancelling frees the slot for other families. Late and last-minute cancellations are recorded for fairness.</Notice>
+              <div className="mc-form-actions">
+                <Button type="button" variant="ghost" onClick={() => setCancelBookingTarget(null)}>Keep booking</Button>
+                <Button type="button" onClick={confirmProviderCancel}>Confirm cancellation</Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 
@@ -650,6 +798,7 @@ export function ProviderWorkspacePage({ providerType, section }: { providerType:
       unreadCount={3}
       onSignOut={() => router.push("/auth/login")}
       sidebarExtra={typeSwitcher}
+      scrollKey="mc-sidebar-scroll-provider"
     >
       <ProviderWorkspace
         page={page}

@@ -8,6 +8,8 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { workspacePath } from "@/lib/app-routes";
 import { Panel, Button, Notice, EmptyState } from "@/components/care/ui";
+import { useMomCareDb } from "@/lib/momcare/store";
+import { providerCancellationPatterns, CANCELLATION_LABEL } from "@/lib/momcare/cancellation";
 import {
   adminUsers,
   approvalQueue,
@@ -231,9 +233,73 @@ function ApprovalsPage() {
           </ul>
         )}
       </Panel>
+
       <Notice tone="info">Approving a provider or service makes it visible to families. Rejections and suspensions are recorded in the audit trail.</Notice>
       {toast && <div className="mc-toast" role="status">{toast}</div>}
+
+      <CancellationReview />
     </div>
+  );
+}
+
+function CancellationReview() {
+  const db = useMomCareDb();
+  const patterns = providerCancellationPatterns();
+  const flagged = patterns.filter((p) => p.flaggedForReview);
+  const cancelledBookings = db.bookings.filter((b) => b.status === "cancelled" && b.cancellationCategory);
+
+  if (patterns.length === 0 && cancelledBookings.length === 0) return null;
+
+  return (
+    <>
+      <SectionHeading
+        eyebrow="FAIRNESS & SAFETY"
+        title="Cancellation review"
+        description="Cancellation patterns are tracked for fairness — late cancellations are not treated as misconduct, and emergencies are handled sensitively."
+      />
+      {flagged.length > 0 && (
+        <Panel title="Providers flagged for review">
+          <Notice tone="warn">{flagged.length} provider{flagged.length === 1 ? "" : "s"} with repeated last-minute cancellations need administrative review.</Notice>
+          <ul className="mc-list" style={{ marginTop: 12 }}>
+            {flagged.map((p) => (
+              <li key={p.providerId}>
+                <div className="mc-appointment-main">
+                  <b>{p.providerName}</b>
+                  <p>{p.lastMinuteCount} last-minute cancellations in the last 30 days · {p.totalCancellations} total</p>
+                </div>
+                <div className="mc-appointment-actions">
+                  <StatusPill tone="rose">Flagged</StatusPill>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+      <Panel title="Recent cancellations">
+        {cancelledBookings.length === 0 ? (
+          <EmptyState title="No cancellations" body="Cancelled bookings with recorded reasons will appear here." />
+        ) : (
+          <ul className="mc-list">
+            {cancelledBookings.slice(0, 10).map((b) => (
+              <li key={b.id}>
+                <div className="mc-appointment-main">
+                  <b>{b.serviceName}</b>
+                  <p>{b.providerName} · {b.date} at {b.time}</p>
+                  <small>
+                    {b.cancellationCategory ? CANCELLATION_LABEL[b.cancellationCategory] : "Cancelled"}
+                    {b.cancelReason ? ` — ${b.cancelReason}` : ""}
+                    {b.cancelledAt ? ` · ${new Date(b.cancelledAt).toLocaleDateString()}` : ""}
+                  </small>
+                </div>
+                <div className="mc-appointment-actions">
+                  {b.noShowReportedBy && <StatusPill tone="rose">No-show reported</StatusPill>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+    </>
   );
 }
 

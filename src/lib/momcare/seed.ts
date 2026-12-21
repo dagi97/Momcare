@@ -15,6 +15,7 @@ export function emptyDatabase(): MomCareDatabase {
     postpartumProfiles: [],
     infants: [],
     appointments: [],
+    bookings: [],
     symptomLogs: [],
     weightLogs: [],
     journalEntries: [],

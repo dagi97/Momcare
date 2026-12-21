@@ -3855,3 +3855,22 @@
 .mc-calendar-wrap { max-width: 380px; margin-top: 14px; }
 @media (max-width: 720px) { .mc-search-input { margin-left: 0; width: 100%; min-width: 0; } }
 .mc-pill-blue { background: #E3EEFB; color: #2563EB; border-color: #C3D9F7; }
+
+/* ---------- Find support & bookings ---------- */
+.mc-listing-card { text-align: left; font: inherit; cursor: pointer; transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease; }
+.mc-listing-card:hover { border-color: var(--mc-forest, #352F38); transform: translateY(-2px); box-shadow: 0 12px 28px -18px rgba(20,22,32,.35); }
+.mc-listing-cta { display: inline-block; margin-top: 8px; color: var(--mc-forest, #352F38); font-size: 11px; font-weight: 800; }
+.mc-booking-modal { width: min(560px, 100%); }
+.mc-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.mc-modal-head h3 { margin: 0; color: var(--mc-forest, #352F38); font-size: 19px; font-weight: 800; }
+.mc-modal-head p { margin: 4px 0 0; color: var(--mc-muted, #817780); font-size: 12px; }
+.mc-booking-form { display: grid; gap: 14px; }
+.mc-booking-step-label { margin: 0; color: var(--mc-forest, #352F38); font-size: 13px; font-weight: 800; }
+.mc-booking-done { display: grid; justify-items: center; gap: 10px; padding: 28px 12px; text-align: center; }
+.mc-booking-done b { color: var(--mc-forest, #352F38); font-size: 17px; }
+.mc-booking-done p { margin: 0; color: var(--mc-muted, #817780); font-size: 12.5px; line-height: 1.7; max-width: 380px; }
+.mc-textarea { width: 100%; border: 1px solid var(--mc-line, #FBCFE8); border-radius: 12px; padding: 10px 14px; font: 500 12.5px "Manrope",sans-serif; color: var(--mc-forest, #352F38); background: #fff; resize: vertical; outline: none; transition: border-color .18s ease, box-shadow .18s ease; }
+.mc-textarea:focus { border-color: var(--mc-forest, #352F38); box-shadow: 0 0 0 3px rgba(35,38,59,.1); }
+.mc-mt-4 { margin-top: 16px; }
+@media (max-width: 720px) { .mc-booking-modal { margin-left: 0; } }
+.mc-reschedule-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--mc-line, #FBCFE8); }
